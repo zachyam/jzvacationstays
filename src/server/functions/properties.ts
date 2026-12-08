@@ -3,13 +3,17 @@ import { eq, and } from "drizzle-orm";
 
 import { db } from "../../db";
 import { properties, propertyPhotos, propertyMedia } from "../../db/schema";
+import { PROPERTY_SLUGS } from "../../lib/constants";
 
 export const getProperties = createServerFn({ method: "GET" }).handler(
   async () => {
     const result = await db
       .select()
       .from(properties)
-      .where(eq(properties.isActive, true));
+      .where(and(
+        eq(properties.isActive, true),
+        eq(properties.slug, PROPERTY_SLUGS.THE_BLUE_OASIS),
+      ));
 
     // Get thumbnail media for each property
     const propertiesWithMedia = await Promise.all(
@@ -53,10 +57,14 @@ export const getPropertyBySlug = createServerFn({ method: "GET" })
     return data;
   })
   .handler(async ({ data }) => {
+    if (data.slug !== PROPERTY_SLUGS.THE_BLUE_OASIS) {
+      return { property: null, photos: [] };
+    }
+
     const [property] = await db
       .select()
       .from(properties)
-      .where(eq(properties.slug, data.slug))
+      .where(and(eq(properties.slug, data.slug), eq(properties.isActive, true)))
       .limit(1);
 
     if (!property) return { property: null, photos: [] };

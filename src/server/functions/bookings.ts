@@ -4,6 +4,7 @@ import { eq, and, desc } from "drizzle-orm";
 import { db } from "../../db";
 import { bookings, properties, users } from "../../db/schema";
 import { requireAuth } from "../middleware/auth";
+import { PROPERTY_SLUGS } from "../../lib/constants";
 
 export const createBooking = createServerFn({ method: "POST" })
   .inputValidator(
@@ -22,6 +23,10 @@ export const createBooking = createServerFn({ method: "POST" })
     },
   )
   .handler(async ({ data }) => {
+    if (data.propertySlug !== PROPERTY_SLUGS.THE_BLUE_OASIS) {
+      return { success: false, error: "This property is no longer available for booking" };
+    }
+
     // Look up user information if userId is provided
     let guestName = "Guest";
     let guestEmail = "";
@@ -49,7 +54,7 @@ export const createBooking = createServerFn({ method: "POST" })
     const [property] = await db
       .select()
       .from(properties)
-      .where(eq(properties.slug, data.propertySlug))
+      .where(and(eq(properties.slug, data.propertySlug), eq(properties.isActive, true)))
       .limit(1);
 
     if (!property) {

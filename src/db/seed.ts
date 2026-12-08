@@ -27,7 +27,7 @@ async function seed() {
 
   console.log("Created admin user:", adminUser.email);
 
-  // Create properties
+  // Create the hosted property
   const [theBlueOasis] = await db
     .insert(schema.properties)
     .values({
@@ -56,35 +56,7 @@ async function seed() {
     })
     .returning();
 
-  const [surfersSerenity] = await db
-    .insert(schema.properties)
-    .values({
-      slug: "surfers-serenity",
-      name: "Surfer's Serenity",
-      tagline: "Private Pool",
-      description:
-        "A charming retreat with a private heated pool, perfect for families with young children. Located just minutes from the beach with a fully fenced yard and kid-friendly amenities throughout.",
-      maxGuests: 4,
-      bedrooms: 2,
-      bathrooms: 2.0,
-      cleaningFee: 15000, // $150.00
-      amenities: [
-        "Private pool",
-        "Heated pool",
-        "Fenced yard",
-        "WiFi",
-        "Full kitchen",
-        "Washer/Dryer",
-        "A/C",
-        "Parking",
-        "Pack n Play",
-        "High chair",
-      ],
-      highlight: "Kid-friendly pool",
-    })
-    .returning();
-
-  console.log("Created properties:", theBlueOasis.name, surfersSerenity.name);
+  console.log("Created property:", theBlueOasis.name);
 
   // Create sample reviews
   await db.insert(schema.reviews).values([
@@ -114,24 +86,6 @@ async function seed() {
         "Beautiful property with stunning views. Kitchen was well-stocked. Would have loved a few more beach towels.",
       source: "direct",
       stayDate: "2025-08-10",
-    },
-    {
-      propertyId: surfersSerenity.id,
-      guestName: "Mike T.",
-      rating: 5,
-      comment:
-        "Our toddler absolutely loved the pool! The fenced yard gave us peace of mind. Great little house.",
-      source: "airbnb",
-      stayDate: "2025-05-22",
-    },
-    {
-      propertyId: surfersSerenity.id,
-      guestName: "Amanda K.",
-      rating: 5,
-      comment:
-        "Cozy and perfect for our small family. The heated pool was a huge hit. Very clean and well-maintained.",
-      source: "vrbo",
-      stayDate: "2025-09-05",
     },
   ]);
 

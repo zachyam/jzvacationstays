@@ -1,17 +1,19 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useState, useEffect } from "react";
+import { Icon } from "@iconify/react";
+import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
+import { useState, useEffect, useRef } from "react";
 
 import { getPropertyBySlug } from "../../server/functions/properties";
 import { getReviewsByProperty } from "../../server/functions/reviews";
-import { getAvailability } from "../../server/functions/calendar-sync";
 import { getPropertyMedia, getRoomTypes } from "../../server/functions/property-media";
 import { Header } from "../../components/layout/header";
 import { PropertyAmenities } from "../../components/property/property-amenities";
 import { PropertyDescription } from "../../components/property/property-description";
 import { PropertyReviews } from "../../components/property/property-reviews";
-import { DateRangePicker } from "../../components/ui/date-range-picker";
-import { formatCurrency } from "../../lib/utils";
+import { HospitableWidget } from "../../components/booking/hospitable-widget";
 import { InspectionImage } from "../../components/inspection-image";
+import { cn } from "../../lib/utils";
+import { PROPERTY_SLUGS } from "../../lib/constants";
+import { sampleBlueOasisListing } from "../../lib/sample-property";
 
 export const Route = createFileRoute("/properties/$propertyId")({
   loader: async ({ params }) => {
@@ -24,15 +26,22 @@ export const Route = createFileRoute("/properties/$propertyId")({
       property = result.property;
       photos = result.photos;
     } catch {
-      return { property: null, photos: [], reviews: [], blockedDates: [], propertyMedia: [], roomTypes: [] };
+      if (import.meta.env.DEV && params.propertyId === PROPERTY_SLUGS.THE_BLUE_OASIS) {
+        return sampleBlueOasisListing;
+      }
+      return { property: null, photos: [], reviews: [], propertyMedia: [], roomTypes: [], loadError: true, isSample: false };
     }
 
-    if (!property) return { property: null, photos: [], reviews: [], blockedDates: [], propertyMedia: [], roomTypes: [] };
+    if (!property) {
+      if (import.meta.env.DEV && params.propertyId === PROPERTY_SLUGS.THE_BLUE_OASIS) {
+        return sampleBlueOasisListing;
+      }
+      return { property: null, photos: [], reviews: [], propertyMedia: [], roomTypes: [], loadError: false, isSample: false };
+    }
 
     try {
-      const [reviews, availability, mediaData, roomData] = await Promise.all([
+      const [reviews, mediaData, roomData] = await Promise.all([
         getReviewsByProperty({ data: { propertyId: property.id } }),
-        getAvailability({ data: { propertySlug: property.slug } }),
         getPropertyMedia({ data: { propertyId: property.id } }),
         getRoomTypes({ data: { propertyId: property.id } }),
       ]);
@@ -41,9 +50,10 @@ export const Route = createFileRoute("/properties/$propertyId")({
         property,
         photos,
         reviews,
-        blockedDates: availability?.blockedDates || [],
         propertyMedia: mediaData?.media || [],
-        roomTypes: roomData?.rooms || []
+        roomTypes: roomData?.rooms || [],
+        loadError: false,
+        isSample: false,
       };
     } catch (error) {
       console.error('Error loading property data:', error);
@@ -51,9 +61,10 @@ export const Route = createFileRoute("/properties/$propertyId")({
         property,
         photos,
         reviews: [],
-        blockedDates: [],
         propertyMedia: [],
-        roomTypes: []
+        roomTypes: [],
+        loadError: false,
+        isSample: false,
       };
     }
   },
@@ -61,506 +72,220 @@ export const Route = createFileRoute("/properties/$propertyId")({
 });
 
 function PropertyDetailPage() {
-  const { property, photos, reviews, blockedDates, propertyMedia, roomTypes } = Route.useLoaderData();
-  const navigate = useNavigate();
+  const { property, photos, reviews, propertyMedia, roomTypes, loadError, isSample } = Route.useLoaderData();
+  const { propertyId } = Route.useParams();
+  const router = useRouter();
+  const [photoIndex, setPhotoIndex] = useState<number | null>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
 
-  const [checkIn, setCheckIn] = useState<string | null>(null);
-  const [checkOut, setCheckOut] = useState<string | null>(null);
-  const [guestsCount, setGuestsCount] = useState(2);
-  const [lightboxImage, setLightboxImage] = useState<{
-    url: string;
-    caption?: string;
-    roomName: string;
-    currentIndex: number;
-    images: Array<{ url: string; caption?: string; roomName: string }>;
-  } | null>(null);
+  const allImages = Array.from(new Map([
+    ...[...propertyMedia]
+      .filter((media) => media.type === "image")
+      .sort((a, b) => Number(b.category === "hero") - Number(a.category === "hero"))
+      .map((media) => ({ url: media.url, caption: media.caption || property?.name || "The home" })),
+    ...[...photos]
+      .sort((a, b) => Number(b.isCover) - Number(a.isCover))
+      .map((photo) => ({ url: photo.url, caption: photo.alt || property?.name || "The home" })),
+    ...roomTypes.flatMap((room) => (room.media || [])
+      .filter((media) => media.type === "image")
+      .map((media) => ({ url: media.url, caption: media.caption || room.name }))),
+  ].map((image) => [image.url, image])).values());
 
-  // Create a flat array of all room images for navigation
-  const allRoomImages = roomTypes.flatMap(room =>
-    (room.media || []).map(media => ({
-      url: media.url,
-      caption: media.caption || undefined,
-      roomName: room.name
-    }))
-  );
-
-  const openLightbox = (imageUrl: string, roomName: string, caption?: string) => {
-    const imageIndex = allRoomImages.findIndex(img => img.url === imageUrl);
-    setLightboxImage({
-      url: imageUrl,
-      caption,
-      roomName,
-      currentIndex: imageIndex,
-      images: allRoomImages
-    });
+  const openPhoto = (url: string) => {
+    const index = allImages.findIndex((image) => image.url === url);
+    if (index >= 0) setPhotoIndex(index);
   };
 
-  const navigateLightbox = (direction: 'prev' | 'next') => {
-    if (!lightboxImage) return;
-
-    const { currentIndex, images } = lightboxImage;
-    let newIndex = direction === 'next' ? currentIndex + 1 : currentIndex - 1;
-
-    if (newIndex < 0) newIndex = images.length - 1;
-    if (newIndex >= images.length) newIndex = 0;
-
-    const newImage = images[newIndex];
-    setLightboxImage({
-      ...lightboxImage,
-      url: newImage.url,
-      caption: newImage.caption,
-      roomName: newImage.roomName,
-      currentIndex: newIndex
-    });
-  };
-
-  const closeLightbox = () => {
-    setLightboxImage(null);
-  };
-
-  // Keyboard navigation for lightbox
   useEffect(() => {
-    if (!lightboxImage) return;
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (photoIndex === null) {
+      dialog.close();
+      return;
+    }
+    if (!dialog.open) dialog.showModal();
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = previousOverflow; };
+  }, [photoIndex]);
 
-    const handleKeyDown = (event: KeyboardEvent) => {
-      switch (event.key) {
-        case 'Escape':
-          closeLightbox();
-          break;
-        case 'ArrowLeft':
-          navigateLightbox('prev');
-          break;
-        case 'ArrowRight':
-          navigateLightbox('next');
-          break;
-      }
-    };
-
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [lightboxImage]);
-
-  if (!property) {
+  if (!property && loadError && propertyId === PROPERTY_SLUGS.THE_BLUE_OASIS) {
     return (
-      <main className="min-h-screen bg-stone-50 flex items-center justify-center">
-        <div className="text-center">
-          <h1 className="text-3xl font-medium text-stone-900 mb-4">
-            Property not found
-          </h1>
-          <Link
-            to="/properties"
-            className="text-sky-600 hover:text-sky-700 font-medium"
-          >
-            Browse all properties
-          </Link>
+      <main className="min-h-screen bg-stone-50">
+        <div className="mx-auto max-w-screen-xl px-6 py-6 md:px-10 md:py-8"><Header /></div>
+        <div className="mx-auto grid max-w-screen-xl gap-10 px-6 pb-16 pt-8 md:px-10 lg:grid-cols-12 lg:gap-12">
+          <section className="lg:col-span-7">
+            <h1 className="text-3xl font-medium tracking-tight text-stone-900 md:text-4xl">The Blue Oasis</h1>
+            <div role="status" className="mt-8 rounded-2xl border border-stone-200 bg-white p-6">
+              <h2 className="text-xl font-medium text-stone-900">Plan your stay</h2>
+              <p className="mt-3 font-light leading-relaxed text-stone-600">
+                The home’s photos and details are temporarily unavailable. You can still check live availability, see pricing, and book your stay.
+              </p>
+              <button type="button" onClick={() => router.invalidate()} className="mt-5 rounded-xl border border-stone-300 px-4 py-3 text-sm font-medium text-stone-800 transition-colors hover:bg-stone-50">
+                Try loading details again
+              </button>
+            </div>
+          </section>
+          <aside id="book-your-stay" aria-labelledby="booking-heading" className="min-w-0 scroll-mt-8 lg:col-span-5">
+            <div className="rounded-[2rem] border border-stone-200 bg-white p-4 shadow-xl shadow-stone-900/5 sm:p-6">
+              <h2 id="booking-heading" className="mb-5 px-2 text-2xl font-medium tracking-tight text-stone-900">Book your stay</h2>
+              <HospitableWidget />
+            </div>
+          </aside>
         </div>
       </main>
     );
   }
 
-  // Use new media system with fallback to old photos
-  const heroMedia = propertyMedia.find((m) => m.category === 'hero');
-  const thumbnailMedia = propertyMedia.find((m) => m.category === 'thumbnail');
-  const galleryMedia = propertyMedia.filter((m) => m.category === 'gallery');
-
-  const coverPhoto = photos.find((p) => p.isCover) ?? photos[0];
-  const heroUrl =
-    heroMedia?.url ||
-    thumbnailMedia?.url ||
-    coverPhoto?.url ||
-    "https://images.unsplash.com/photo-1512917774080-9991f1c4c750?ixlib=rb-4.0.3&auto=format&fit=crop&w=2800&q=80";
-
-  // Thumbnail URL for cards/listings (when needed)
-  const thumbnailUrl = thumbnailMedia?.url || heroMedia?.url || coverPhoto?.url;
-
-  const nightlyRate = property.nightlyRate || 0;
-  const nights =
-    checkIn && checkOut
-      ? Math.max(
-          1,
-          Math.ceil(
-            (new Date(checkOut).getTime() - new Date(checkIn).getTime()) /
-              (1000 * 60 * 60 * 24),
-          ),
-        )
-      : 0;
-  const subtotal = nights * nightlyRate;
-  const totalAmount = subtotal + property.cleaningFee;
-
-  function handleDateChange(newCheckIn: string, newCheckOut: string) {
-    setCheckIn(newCheckIn);
-    setCheckOut(newCheckOut);
+  if (!property) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-stone-50 px-6">
+        <div className="max-w-md text-center">
+          <h1 className="mb-4 text-3xl font-medium text-stone-900">Property not found</h1>
+          <Link to="/" className="font-medium text-sky-600 hover:text-sky-700">Back to home</Link>
+        </div>
+      </main>
+    );
   }
 
-  function handleReserve() {
-    if (!checkIn || !checkOut) return;
-    navigate({
-      to: "/booking/$propertyId",
-      params: { propertyId: property.slug },
-      search: { checkIn, checkOut, guests: guestsCount },
-    });
-  }
+  const previewImages = allImages.slice(0, 5);
+  const additionalImages = previewImages.slice(1);
+  const selectedImage = photoIndex === null ? null : allImages[photoIndex];
+  const navigatePhoto = (direction: number) => {
+    setPhotoIndex((index) => index === null ? null : (index + direction + allImages.length) % allImages.length);
+  };
 
   return (
-    <main className="w-full flex flex-col min-h-screen bg-stone-50">
-      {/* Hero Image with Transparent Header */}
-      <section className="relative w-full h-[50vh] min-h-[450px]">
-        <img
-          src={heroUrl}
-          alt={property.name}
-          className="w-full h-full object-cover object-center"
-        />
-        <div className="absolute inset-0 bg-gradient-to-b from-stone-900/60 via-stone-900/10 to-transparent" />
-        <div className="absolute inset-x-0 bottom-0 h-48 bg-gradient-to-t from-stone-50 to-transparent" />
+    <main className="min-h-screen bg-stone-50">
+      <div className="mx-auto max-w-screen-xl px-6 py-6 md:px-10 md:py-8">
+        <Header />
+      </div>
 
-        <Header variant="transparent" />
-      </section>
+      <section aria-label="Property overview" className="mx-auto max-w-screen-xl px-6 pt-6 md:px-10">
+        {isSample && (
+          <p className="mb-5 inline-flex rounded-full bg-sky-50 px-4 py-2 text-xs font-medium text-sky-700">
+            Preview content · Sample details and stock photos
+          </p>
+        )}
+        <h1 className="text-3xl font-medium tracking-tight text-stone-900 md:text-4xl">{property.name}</h1>
+        <div className="mb-7 mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm font-light text-stone-600 md:text-base">
+          {property.address && <span className="flex items-center gap-2"><Icon icon="solar:map-point-linear" width={18} />{property.address}</span>}
+          <span>{property.maxGuests} guests</span>
+          <span>{property.bedrooms} bedrooms</span>
+          <span>{Number(property.bathrooms)} baths</span>
+        </div>
 
-      {/* Main Content */}
-      <section className="max-w-screen-xl w-full mx-auto px-6 pb-24 pt-8 md:pt-12 grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-20">
-        {/* Left Side: Details */}
-        <div className="lg:col-span-7 xl:col-span-8 flex flex-col">
-          {/* Title & Stats */}
-          <div className="mb-10">
-            <h1 className="text-5xl lg:text-6xl font-medium tracking-tight text-stone-900 mb-6 leading-[1.1]">
-              {property.name}
-            </h1>
-            <div className="flex flex-wrap items-center gap-4 md:gap-8 text-lg text-stone-600 font-light">
-              {property.address && (
-                <>
-                  <span className="flex items-center gap-2.5">
-                    <iconify-icon
-                      icon="solar:map-point-linear"
-                      class="w-5 h-5 text-stone-400 flex items-center justify-center"
-                    />
-                    {property.address}
-                  </span>
-                  <span className="hidden md:inline text-stone-300">&bull;</span>
-                </>
-              )}
-              <span className="flex items-center gap-2.5">
-                <iconify-icon
-                  icon="solar:users-group-rounded-linear"
-                  class="w-5 h-5 text-stone-400 flex items-center justify-center"
-                />
-                {property.maxGuests} Guests
-              </span>
-              <span className="hidden md:inline text-stone-300">&bull;</span>
-              <span className="flex items-center gap-2.5">
-                <iconify-icon
-                  icon="solar:bed-linear"
-                  class="w-5 h-5 text-stone-400 flex items-center justify-center"
-                />
-                {property.bedrooms} Bedrooms
-              </span>
-              <span className="hidden md:inline text-stone-300">&bull;</span>
-              <span className="flex items-center gap-2.5">
-                <iconify-icon
-                  icon="solar:bath-linear"
-                  class="w-5 h-5 text-stone-400 flex items-center justify-center"
-                />
-                {Number(property.bathrooms)} Baths
-              </span>
-            </div>
-          </div>
-
-          <hr className="border-stone-200 mb-10" />
-
-          {/* Description */}
-          <PropertyDescription description={(property.description as string)} />
-
-          {/* More Details */}
-          {property.moreDetails && (
-            <>
-              <div className="mb-12">
-                <h2 className="text-2xl md:text-3xl font-medium tracking-tight text-stone-900 mb-6">
-                  More details about home
-                </h2>
-                <div className="space-y-6 text-lg font-light text-stone-700 leading-relaxed">
-                  {property.moreDetails.split("\n\n").map((para, i) => (
-                    <p key={i}>{para}</p>
+        {previewImages.length > 0 && (
+          <div className="relative">
+            <div className={cn(
+              "grid h-[260px] gap-2 overflow-hidden rounded-3xl bg-stone-200 sm:h-[380px] lg:h-[440px]",
+              additionalImages.length > 0 ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1",
+            )}>
+              <button type="button" onClick={() => openPhoto(previewImages[0].url)} aria-label="View property photos" className="group relative min-h-0 overflow-hidden">
+                <InspectionImage src={previewImages[0].url} alt={previewImages[0].caption} loading="eager" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
+              </button>
+              {additionalImages.length > 0 && (
+                <div className={cn(
+                  "hidden min-h-0 gap-2 sm:grid",
+                  additionalImages.length === 1 && "grid-cols-1 grid-rows-1",
+                  additionalImages.length === 2 && "grid-cols-1 grid-rows-2",
+                  additionalImages.length > 2 && "grid-cols-2 grid-rows-2",
+                )}>
+                  {additionalImages.map((image, index) => (
+                    <button key={image.url} type="button" onClick={() => openPhoto(image.url)} aria-label={`View photo ${index + 2}`} className={cn(
+                      "group relative min-h-0 overflow-hidden",
+                      additionalImages.length === 3 && index === 0 && "col-span-2",
+                    )}>
+                      <InspectionImage src={image.url} alt={image.caption} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
+                    </button>
                   ))}
                 </div>
-              </div>
-              <hr className="border-stone-200 mb-10" />
-            </>
-          )}
-
-          {/* Amenities */}
-          <PropertyAmenities amenities={(property.amenities as string[]) || []} />
-
-          {/* Enhanced Photo Gallery - Only show if there are gallery images */}
-          {galleryMedia.length > 0 && (
-            <div className="mt-12">
-              <h2 className="text-2xl md:text-3xl font-medium tracking-tight text-stone-900 mb-6">
-                Gallery
-              </h2>
-
-              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-                {galleryMedia.map((media) => (
-                  <div
-                    key={media.id}
-                    className="group relative aspect-[4/3] rounded-xl overflow-hidden cursor-pointer bg-stone-100"
-                    onClick={() => openLightbox(media.url, "Property Photo", media.caption)}
-                  >
-                    <InspectionImage
-                      src={media.url}
-                      alt={media.caption || property.name}
-                      className="w-full h-full object-cover transition-all duration-300 group-hover:scale-105"
-                    />
-                    <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-all duration-300 flex items-center justify-center">
-                      <iconify-icon
-                        icon="solar:eye-linear"
-                        class="text-white text-2xl opacity-0 group-hover:opacity-100 transition-all duration-300 transform group-hover:scale-110"
-                      />
-                    </div>
-                    {media.caption && (
-                      <div className="absolute bottom-2 left-2 right-2">
-                        <div className="bg-black/60 text-white text-xs px-2 py-1 rounded backdrop-blur-sm">
-                          {media.caption}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
+              )}
             </div>
-          )}
-
-          {/* Room Types */}
-          {roomTypes.length > 0 && (
-            <div className="mt-12">
-              <h2 className="text-2xl md:text-3xl font-medium tracking-tight text-stone-900 mb-6">
-                Rooms & Sleeping Arrangements
-              </h2>
-              <div className="grid gap-8">
-                {roomTypes.map((room) => (
-                  <div key={room.id} className="bg-white border border-stone-200 rounded-2xl overflow-hidden">
-                    <div className="p-6">
-                      <div className="flex justify-between items-start mb-4">
-                        <div>
-                          <h3 className="text-xl font-medium text-stone-900">{room.name}</h3>
-                          {room.description && (
-                            <p className="text-stone-600 mt-1">{room.description}</p>
-                          )}
-                          <div className="flex gap-4 mt-3 text-sm text-stone-500">
-                            {room.beds && (
-                              <span className="flex items-center gap-1.5">
-                                <iconify-icon icon="solar:bed-linear" class="text-base" />
-                                {room.beds}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Room Images */}
-                      {room.media && room.media.length > 0 && (
-                        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 mt-6">
-                          {room.media.map((media) => (
-                            <div
-                              key={media.id}
-                              className="group relative aspect-[4/3] rounded-xl overflow-hidden cursor-pointer bg-stone-100"
-                              onClick={() => openLightbox(media.url, room.name, media.caption)}
-                            >
-                              <InspectionImage
-                                src={media.url}
-                                alt={media.caption || room.name}
-                                className="w-full h-full object-cover transition-all duration-300 group-hover:scale-105"
-                              />
-                              {/* Hover overlay */}
-                              <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-all duration-300 flex items-center justify-center">
-                                <iconify-icon
-                                  icon="solar:eye-linear"
-                                  class="text-white text-2xl opacity-0 group-hover:opacity-100 transition-all duration-300 transform group-hover:scale-110"
-                                />
-                              </div>
-                              {/* Image caption indicator */}
-                              {media.caption && (
-                                <div className="absolute bottom-2 left-2 right-2">
-                                  <div className="bg-black/60 text-white text-xs px-2 py-1 rounded backdrop-blur-sm">
-                                    {media.caption}
-                                  </div>
-                                </div>
-                              )}
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Reviews */}
-          <div className="mt-12">
-            <PropertyReviews reviews={reviews} />
-          </div>
-        </div>
-
-        {/* Right Side: Sticky Booking Card */}
-        <div className="lg:col-span-5 xl:col-span-4 relative mt-4 lg:mt-0">
-          <div className="sticky top-10 bg-white border border-stone-200 rounded-[2rem] p-8 shadow-[0_20px_40px_rgb(0,0,0,0.04)]">
-            {/* Price */}
-            <div className="flex items-end gap-2 mb-6">
-              <span className="text-4xl font-medium tracking-tight text-stone-900">
-                {formatCurrency(nightlyRate)}
-              </span>
-              <span className="text-lg text-stone-500 font-light pb-1">
-                / night
-              </span>
-            </div>
-
-            {/* Booking Inputs */}
-            <div className="space-y-4 mb-6">
-              {/* Date Range Picker */}
-              <div>
-                <span className="text-xs font-medium uppercase tracking-widest text-stone-500 mb-2 block">
-                  Dates
-                </span>
-                <DateRangePicker
-                  checkIn={checkIn}
-                  checkOut={checkOut}
-                  onDateChange={handleDateChange}
-                  minDate={new Date().toISOString().split("T")[0]}
-                  blockedDates={blockedDates}
-                />
-              </div>
-
-              {/* Guests Selector */}
-              <div className="border border-stone-200 rounded-xl bg-white shadow-sm">
-                <div className="p-4 flex flex-col text-left">
-                  <span className="text-xs font-medium uppercase tracking-widest text-stone-500 mb-1">
-                    Guests
-                  </span>
-                  <select
-                    value={guestsCount}
-                    onChange={(e) => setGuestsCount(Number(e.target.value))}
-                    className="text-lg font-light text-stone-900 bg-transparent focus:outline-none w-full"
-                  >
-                    {Array.from({ length: property.maxGuests }, (_, i) => i + 1).map(
-                      (n) => (
-                        <option key={n} value={n}>
-                          {n} guest{n !== 1 ? "s" : ""}
-                        </option>
-                      ),
-                    )}
-                  </select>
-                </div>
-              </div>
-            </div>
-
-            {/* Reserve Button */}
-            <button
-              onClick={handleReserve}
-              disabled={!checkIn || !checkOut}
-              className="w-full py-4 bg-sky-600 hover:bg-sky-700 text-white text-lg font-medium rounded-2xl transition-all shadow-lg shadow-sky-600/20 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed mb-4"
-            >
-              Reserve
+            <button type="button" onClick={() => setPhotoIndex(0)} className="absolute bottom-4 right-4 inline-flex items-center gap-2 rounded-xl border border-stone-200 bg-white px-4 py-2.5 text-sm font-medium text-stone-900 shadow-sm transition-colors hover:bg-stone-100">
+              <Icon icon="solar:gallery-linear" width={18} />Show all photos
             </button>
-
-            <p className="text-sm font-light text-stone-500 text-center mb-6">
-              You won't be charged yet
-            </p>
-
-            {/* Price Breakdown */}
-            {nights > 0 && (
-              <>
-                <div className="flex flex-col gap-4 text-lg font-light text-stone-700 mb-6">
-                  <div className="flex justify-between items-center">
-                    <span className="underline underline-offset-4 decoration-stone-300">
-                      {formatCurrency(nightlyRate)} x {nights} night
-                      {nights !== 1 ? "s" : ""}
-                    </span>
-                    <span>{formatCurrency(subtotal)}</span>
-                  </div>
-                  <div className="flex justify-between items-center">
-                    <span className="underline underline-offset-4 decoration-stone-300">
-                      Cleaning fee
-                    </span>
-                    <span>{formatCurrency(property.cleaningFee)}</span>
-                  </div>
-                </div>
-
-                <hr className="border-stone-200 mb-6" />
-
-                <div className="flex justify-between items-center text-xl font-medium text-stone-900">
-                  <span>Total</span>
-                  <span>{formatCurrency(totalAmount)}</span>
-                </div>
-              </>
-            )}
           </div>
-        </div>
+        )}
       </section>
 
-      {/* Image Lightbox Modal */}
-      {lightboxImage && (
-        <div className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-4">
-          {/* Close button */}
-          <button
-            onClick={closeLightbox}
-            className="absolute top-4 right-4 z-10 w-12 h-12 bg-white/10 hover:bg-white/20 backdrop-blur-sm rounded-full flex items-center justify-center text-white transition-all duration-200"
-          >
-            <iconify-icon icon="solar:close-circle-linear" class="text-2xl" />
-          </button>
-
-          {/* Navigation buttons */}
-          {lightboxImage.images.length > 1 && (
-            <>
-              <button
-                onClick={() => navigateLightbox('prev')}
-                className="absolute left-4 top-1/2 -translate-y-1/2 z-10 w-12 h-12 bg-white/10 hover:bg-white/20 backdrop-blur-sm rounded-full flex items-center justify-center text-white transition-all duration-200"
-              >
-                <iconify-icon icon="solar:arrow-left-linear" class="text-2xl" />
-              </button>
-              <button
-                onClick={() => navigateLightbox('next')}
-                className="absolute right-4 top-1/2 -translate-y-1/2 z-10 w-12 h-12 bg-white/10 hover:bg-white/20 backdrop-blur-sm rounded-full flex items-center justify-center text-white transition-all duration-200"
-              >
-                <iconify-icon icon="solar:arrow-right-linear" class="text-2xl" />
-              </button>
-            </>
-          )}
-
-          {/* Image container */}
-          <div className="relative max-w-5xl max-h-[90vh] w-full h-full flex flex-col">
-            {/* Image */}
-            <div className="flex-1 flex items-center justify-center">
-              <InspectionImage
-                src={lightboxImage.url}
-                alt={lightboxImage.caption || lightboxImage.roomName}
-                className="max-w-full max-h-full object-contain"
-              />
-            </div>
-
-            {/* Image info */}
-            <div className="bg-black/50 backdrop-blur-sm text-white p-6 rounded-b-xl">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                  <h3 className="text-lg font-medium">{lightboxImage.roomName}</h3>
-                  {lightboxImage.caption && (
-                    <p className="text-stone-300 mt-1">{lightboxImage.caption}</p>
-                  )}
-                </div>
-                {lightboxImage.images.length > 1 && (
-                  <div className="text-sm text-stone-300">
-                    {lightboxImage.currentIndex + 1} of {lightboxImage.images.length}
-                  </div>
-                )}
+      <section className="mx-auto grid w-full max-w-screen-xl grid-cols-1 gap-10 px-6 pb-24 pt-10 md:px-10 md:pt-12 lg:grid-cols-12 lg:gap-12">
+        <div className="min-w-0 lg:col-span-7">
+          {property.tagline && <p className="mb-6 text-xl font-medium text-stone-900">{property.tagline}</p>}
+          <PropertyDescription description={property.description || ""} />
+          {property.moreDetails && (
+            <div className="mb-10 border-t border-stone-200 pt-10">
+              <h2 className="mb-6 text-2xl font-medium tracking-tight text-stone-900 md:text-3xl">More about the home</h2>
+              <div className="space-y-4 text-lg font-light leading-relaxed text-stone-700">
+                {property.moreDetails.split(/\n\n+/).map((paragraph, index) => <p key={index}>{paragraph}</p>)}
               </div>
             </div>
+          )}
+          <div className="border-t border-stone-200 pt-10">
+            <PropertyAmenities amenities={property.amenities || []} />
           </div>
 
-          {/* Click outside to close */}
-          <div
-            className="absolute inset-0 -z-10"
-            onClick={closeLightbox}
-          />
+          {roomTypes.length > 0 && (
+            <section className="mt-10 border-t border-stone-200 pt-10" aria-labelledby="rooms-heading">
+              <h2 id="rooms-heading" className="mb-6 text-2xl font-medium tracking-tight text-stone-900 md:text-3xl">Rooms & sleeping arrangements</h2>
+              <div className="grid gap-6 sm:grid-cols-2">
+                {roomTypes.map((room) => (
+                  <div key={room.id} className="overflow-hidden rounded-2xl border border-stone-200 bg-white">
+                    {(room.media || []).filter((media) => media.type === "image").slice(0, 1).map((media) => (
+                      <button key={media.id} type="button" onClick={() => openPhoto(media.url)} aria-label={`View ${room.name}`} className="block aspect-[4/3] w-full overflow-hidden">
+                        <InspectionImage src={media.url} alt={media.caption || room.name} className="h-full w-full object-cover transition-transform duration-500 hover:scale-[1.03]" />
+                      </button>
+                    ))}
+                    <div className="p-5">
+                      <h3 className="text-lg font-medium text-stone-900">{room.name}</h3>
+                      {room.beds && <p className="mt-2 flex items-center gap-2 text-sm text-stone-600"><Icon icon="solar:bed-linear" width={18} />{room.beds}</p>}
+                      {room.description && <p className="mt-3 font-light text-stone-600">{room.description}</p>}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          <div className="mt-10 border-t border-stone-200 pt-10"><PropertyReviews reviews={reviews} /></div>
         </div>
-      )}
+
+        <aside id="book-your-stay" aria-labelledby="booking-heading" className="min-w-0 scroll-mt-8 lg:col-span-5">
+          <div className="rounded-[2rem] border border-stone-200 bg-white p-4 shadow-[0_20px_40px_rgb(0,0,0,0.04)] sm:p-6 lg:sticky lg:top-8">
+            <div className="mb-5 px-2">
+              <h2 id="booking-heading" className="text-2xl font-medium tracking-tight text-stone-900">Book your stay</h2>
+              <p className="mt-2 font-light leading-relaxed text-stone-600">Choose your dates for live availability and pricing at {property.name}.</p>
+            </div>
+            <HospitableWidget />
+          </div>
+        </aside>
+      </section>
+
+      <dialog ref={dialogRef} onClose={() => setPhotoIndex(null)} onCancel={() => setPhotoIndex(null)} onKeyDown={(event) => {
+        if (event.key === "ArrowRight") { event.preventDefault(); navigatePhoto(1); }
+        if (event.key === "ArrowLeft") { event.preventDefault(); navigatePhoto(-1); }
+      }} aria-label="Property photos" className="fixed inset-0 m-0 h-dvh max-h-none w-screen max-w-none flex-col bg-stone-950 p-4 text-white backdrop:bg-black/80 open:flex md:p-6">
+        <div className="mb-4 flex items-center justify-between gap-4">
+          <p className="font-medium">{property.name}</p>
+          <button type="button" onClick={() => setPhotoIndex(null)} aria-label="Close photos" className="flex h-11 w-11 items-center justify-center rounded-full bg-white/10 hover:bg-white/20"><Icon icon="solar:close-circle-linear" width={26} /></button>
+        </div>
+        {selectedImage && (
+          <>
+            <div className="flex min-h-0 flex-1 items-center justify-center">
+              <InspectionImage key={selectedImage.url} src={selectedImage.url} alt={selectedImage.caption} loading="eager" className="h-full w-full object-contain" />
+            </div>
+            <div className="mt-4 flex items-center justify-between gap-4">
+              <p className="text-sm text-white/80">{selectedImage.caption}<span className="ml-3 text-white/50">{(photoIndex ?? 0) + 1} / {allImages.length}</span></p>
+              {allImages.length > 1 && (
+                <div className="flex shrink-0 gap-2">
+                  <button type="button" onClick={() => navigatePhoto(-1)} aria-label="Previous photo" className="flex h-11 w-11 items-center justify-center rounded-full border border-white/30 hover:bg-white/10"><Icon icon="solar:alt-arrow-left-linear" width={24} /></button>
+                  <button type="button" onClick={() => navigatePhoto(1)} aria-label="Next photo" className="flex h-11 w-11 items-center justify-center rounded-full border border-white/30 hover:bg-white/10"><Icon icon="solar:alt-arrow-right-linear" width={24} /></button>
+                </div>
+              )}
+            </div>
+          </>
+        )}
+      </dialog>
     </main>
   );
 }

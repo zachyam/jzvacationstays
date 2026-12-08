@@ -71,6 +71,13 @@
       "when": 1775735360188,
       "tag": "0009_amused_nightshade",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796744731054,
+      "tag": "0010_retire_surfers_serenity",
+      "breakpoints": true
     }
   ]
 }

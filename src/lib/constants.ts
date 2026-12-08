@@ -1,6 +1,5 @@
 export const PROPERTY_SLUGS = {
   THE_BLUE_OASIS: "the-blue-oasis",
-  SURFERS_SERENITY: "surfers-serenity",
 } as const;
 
 export const BOOKING_STATUS = {

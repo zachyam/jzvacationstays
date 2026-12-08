@@ -81,11 +81,11 @@ export const Route = createRootRouteWithContext<{
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "JZ Vacation Stays" },
+      { title: "The Blue Oasis | JZ Vacation Stays" },
       {
         name: "description",
         content:
-          "Family-friendly coastal vacation rentals in Florida. Book Seaglass Villa or Coral Retreat for your next getaway.",
+          "Make yourself at home at The Blue Oasis, our family-friendly Florida vacation rental. Explore the home, check availability, and book your next getaway.",
       },
     ],
     links: [

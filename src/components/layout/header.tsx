@@ -3,6 +3,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useAuth } from "../../hooks/use-auth";
 import { logout } from "../../server/functions/auth";
 import { cn } from "../../lib/utils";
+import { PROPERTY_SLUGS } from "../../lib/constants";
 
 type HeaderProps = {
   variant?: "default" | "transparent";
@@ -29,15 +30,35 @@ export function Header({ variant = "default" }: HeaderProps) {
       <Link
         to="/"
         className={cn(
-          "text-3xl md:text-4xl font-medium tracking-tighter uppercase drop-shadow-md hover:opacity-80 transition-opacity duration-300",
+          "text-xl sm:text-2xl lg:text-3xl font-medium tracking-tighter uppercase drop-shadow-md hover:opacity-80 transition-opacity duration-300",
           isTransparent ? "text-white" : "text-stone-900 font-semibold",
         )}
       >
         JZ Vacation Stays
       </Link>
 
-      <nav className="hidden md:flex items-center space-x-10">
-        
+      <nav aria-label="Main navigation" className="hidden md:flex items-center space-x-6 lg:space-x-10">
+        <Link
+          to="/properties/$propertyId"
+          params={{ propertyId: PROPERTY_SLUGS.THE_BLUE_OASIS }}
+          className={cn(
+            "text-sm font-medium transition-colors",
+            isTransparent ? "text-white/90 hover:text-white" : "text-stone-600 hover:text-sky-700",
+          )}
+        >
+          The home
+        </Link>
+        <Link
+          to="/properties/$propertyId"
+          params={{ propertyId: PROPERTY_SLUGS.THE_BLUE_OASIS }}
+          hash="book-your-stay"
+          className={cn(
+            "text-sm font-medium transition-colors",
+            isTransparent ? "text-white/90 hover:text-white" : "text-stone-600 hover:text-sky-700",
+          )}
+        >
+          Book your stay
+        </Link>
       </nav>
 
       <div className="flex items-center space-x-4 md:space-x-6">
@@ -87,7 +108,7 @@ export function Header({ variant = "default" }: HeaderProps) {
           <Link
             to="/auth/login"
             className={cn(
-              "px-7 py-3 rounded-full text-lg font-medium transition-all duration-200 shadow-xl",
+              "px-4 py-2.5 md:px-7 md:py-3 rounded-full text-sm md:text-base font-medium transition-all duration-200 shadow-xl",
               isTransparent
                 ? "bg-white/10 hover:bg-white/20 backdrop-blur-md text-white border border-white/20"
                 : "bg-stone-900/90 hover:bg-stone-800 backdrop-blur-md text-white border border-transparent shadow-stone-900/10",
