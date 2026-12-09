@@ -37,30 +37,6 @@ export function Header({ variant = "default" }: HeaderProps) {
         JZ Vacation Stays
       </Link>
 
-      <nav aria-label="Main navigation" className="hidden md:flex items-center space-x-6 lg:space-x-10">
-        <Link
-          to="/properties/$propertyId"
-          params={{ propertyId: PROPERTY_SLUGS.THE_BLUE_OASIS }}
-          className={cn(
-            "text-sm font-medium transition-colors",
-            isTransparent ? "text-white/90 hover:text-white" : "text-stone-600 hover:text-sky-700",
-          )}
-        >
-          The home
-        </Link>
-        <Link
-          to="/properties/$propertyId"
-          params={{ propertyId: PROPERTY_SLUGS.THE_BLUE_OASIS }}
-          hash="book-your-stay"
-          className={cn(
-            "text-sm font-medium transition-colors",
-            isTransparent ? "text-white/90 hover:text-white" : "text-stone-600 hover:text-sky-700",
-          )}
-        >
-          Book your stay
-        </Link>
-      </nav>
-
       <div className="flex items-center space-x-4 md:space-x-6">
         {user ? (
           <>
