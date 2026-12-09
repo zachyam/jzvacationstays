@@ -50,7 +50,7 @@ function HomePage() {
           <span className="font-light italic text-sky-200">Oasis.</span>
         </h1>
         <p className="mt-6 max-w-sm text-lg font-light leading-relaxed text-white/90 sm:text-xl [@media(max-height:540px)]:mt-4 [@media(max-height:540px)]:text-base">
-          A little more sunshine.<br />A lot more time together.
+          A little more sunshine.<br />Escape to a resort-style retreat featuring a private heated pool, hot tub, tiki bar and five spacious bedrooms. All yours, exclusively.
         </p>
 
         <div className="mt-8 flex flex-wrap items-center gap-3 [@media(max-height:540px)]:mt-5">
