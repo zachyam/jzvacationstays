@@ -1,3 +1,4 @@
+import { HostContact } from "../../components/layout/host-contact";
 import { listingMeta } from "../../lib/listing-meta";
 import { Icon } from "@iconify/react";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
@@ -136,6 +137,7 @@ function PropertyDetailPage() {
             <div className="rounded-[2rem] border border-stone-200 bg-white p-4 shadow-xl shadow-stone-900/5 sm:p-6">
               <h2 id="booking-heading" className="mb-5 px-2 text-2xl font-medium tracking-tight text-stone-900">Book your stay</h2>
               <HospitableWidget />
+              <HostContact />
             </div>
           </aside>
         </div>
@@ -176,11 +178,18 @@ function PropertyDetailPage() {
         )}
         <h1 className="text-3xl font-medium tracking-tight text-stone-900 md:text-4xl">{property.name}</h1>
         <div className="mb-7 mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm font-light text-stone-600 md:text-base">
+          {property.address && (
+            <span className="flex w-full items-center gap-2">
+              <Icon icon="solar:map-point-linear" width={18} />
+              {property.address.trim().replace(/\s*\n\s*/g, ", ")}
+            </span>
+          )}
           <span>{property.maxGuests} guests</span>
           <span>{property.bedrooms} bedrooms</span>
           <span>{Number(property.bathrooms)} baths</span>
         </div>
 
+        <HostContact />
         <nav aria-label="Explore the home" className="mb-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm font-medium text-sky-900">
           <a className="rounded-full bg-sky-900 px-5 py-3 text-white hover:bg-sky-800" href="#book-your-stay">Check availability</a>
           <a className="py-3 hover:underline" href="#about">About</a>

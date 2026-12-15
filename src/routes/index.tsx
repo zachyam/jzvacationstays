@@ -1,5 +1,5 @@
 import { listingCopy, listingMeta } from "../lib/listing-meta";
-import { Icon } from "@iconify/react";
+import { HostContact } from "../components/layout/host-contact";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 
 import { Header } from "../components/layout/header";
@@ -54,20 +54,12 @@ function HomePage() {
           <Link
             to="/properties/$propertyId"
             params={{ propertyId: PROPERTY_SLUGS.THE_BLUE_OASIS }}
-            hash="book-your-stay"
-            className="inline-flex rounded-full bg-sky-200 px-6 py-4 font-medium text-sky-950 hover:bg-sky-100"
-          >
-            Check availability
-          </Link>
-          <Link
-            to="/properties/$propertyId"
-            params={{ propertyId: PROPERTY_SLUGS.THE_BLUE_OASIS }}
             className="inline-flex items-center gap-3 rounded-full bg-white px-5 py-3.5 text-sm font-medium text-stone-900 shadow-lg transition-colors hover:bg-sky-50 sm:px-7 sm:py-4 sm:text-base"
           >
             Explore the home
-            <Icon icon="solar:arrow-right-up-linear" width={20} />
           </Link>
         </div>
+        <HostContact />
       </section>
     </main>
   );
