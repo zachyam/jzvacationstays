@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 
 declare global {
@@ -16,7 +16,6 @@ declare global {
 
 import { getPropertyBySlug } from "../../server/functions/properties";
 import { createBooking } from "../../server/functions/bookings";
-import { sendOtp, verifyOtp } from "../../server/functions/auth";
 import { useAuth } from "../../hooks/use-auth";
 import { formatDate } from "../../lib/utils";
 
@@ -27,6 +26,11 @@ type BookingSearch = {
 };
 
 export const Route = createFileRoute("/booking/$propertyId")({
+  beforeLoad: ({ context, params }) => {
+    if (context.user?.role !== "admin") {
+      throw redirect({ to: "/properties/$propertyId", params, hash: "book-your-stay" });
+    }
+  },
   validateSearch: (search: Record<string, unknown>): BookingSearch => ({
     checkIn: (search.checkIn as string) || "",
     checkOut: (search.checkOut as string) || "",
@@ -51,23 +55,7 @@ function BookingPage() {
   const user = useAuth();
   const navigate = useNavigate();
 
-  // Guest details
-  const [guestName, setGuestName] = useState(user?.name || "");
-  const [guestEmail, setGuestEmail] = useState(user?.email || "");
-  const [guestPhone, setGuestPhone] = useState("");
-
-  // Auth inline state
-  const [authMode, setAuthMode] = useState<"none" | "send" | "verify">("none");
-  const [authEmail, setAuthEmail] = useState("");
-  const [authName, setAuthName] = useState("");
-  const [showNameField, setShowNameField] = useState(false);
-  const [otpCode, setOtpCode] = useState("");
-  const [authError, setAuthError] = useState("");
-  const [authLoading, setAuthLoading] = useState(false);
-  const [signupLoading, setSignupLoading] = useState(false);
-  const [authenticatedUserId, setAuthenticatedUserId] = useState<string | null>(
-    user?.id || null,
-  );
+  const authenticatedUserId = user?.id;
 
   // Booking state
   const [paymentLoading, setPaymentLoading] = useState(false);
@@ -129,96 +117,6 @@ function BookingPage() {
 
   const isLoggedIn = !!authenticatedUserId;
 
-  async function handleSendOtp() {
-    const emailToUse = authEmail || guestEmail;
-    if (!emailToUse) return;
-
-    setAuthLoading(true);
-    setAuthError("");
-    try {
-      const result = await sendOtp({
-        data: { email: emailToUse },
-      });
-      if (result.needsName) {
-        setShowNameField(true);
-        setAuthMode("send");
-        if (result.error) {
-          // User tried to sign in with unregistered email
-          setAuthError(result.error);
-        }
-        setAuthLoading(false);
-        return;
-      }
-      if (result.success) {
-        // Admin users skip OTP
-        if (result.skipOtp && result.user) {
-          setAuthenticatedUserId(result.user.id);
-          setAuthMode("none");
-          if (!guestName && result.user.name) setGuestName(result.user.name);
-          if (!guestEmail) setGuestEmail(result.user.email);
-        } else {
-          setAuthEmail(emailToUse);
-          setAuthMode("verify");
-        }
-      }
-    } catch (err: any) {
-      setAuthError(err.message || "Failed to send code");
-    }
-    setAuthLoading(false);
-  }
-
-  async function handleVerifyOtp() {
-    setAuthLoading(true);
-    setAuthError("");
-    try {
-      const result = await verifyOtp({
-        data: {
-          email: authEmail || guestEmail,
-          code: otpCode,
-          name: authName || guestName || undefined,
-        },
-      });
-      if (result.success && result.user) {
-        setAuthenticatedUserId(result.user.id);
-        setAuthMode("none");
-        if (!guestName && result.user.name) setGuestName(result.user.name);
-        if (!guestEmail) setGuestEmail(result.user.email);
-
-        // Clear OTP code after successful verification
-        setOtpCode("");
-        setAuthEmail("");
-        setAuthName("");
-      } else {
-        setAuthError(result.error || "Verification failed");
-      }
-    } catch (err: any) {
-      setAuthError(err.message || "Verification failed");
-    }
-    setAuthLoading(false);
-  }
-
-  async function handleSignUp() {
-    setSignupLoading(true);
-    setAuthError("");
-    try {
-      // Send OTP for signup with isSignup flag
-      const result = await sendOtp({
-        data: { email: guestEmail, isSignup: true },
-      });
-
-      if (result.success) {
-        setAuthEmail(guestEmail);
-        setAuthName(guestName);
-        setAuthMode("verify");
-      } else {
-        setAuthError(result.error || "Failed to send verification code");
-      }
-    } catch (err: any) {
-      setAuthError(err.message || "Failed to send verification code");
-    }
-    setSignupLoading(false);
-  }
-
   async function handleContinueToPayment() {
     if (!authenticatedUserId || !property) return;
 
@@ -256,6 +154,7 @@ function BookingPage() {
 
 
   function handleApplyChanges() {
+    if (!property) return;
     navigate({
       to: "/booking/$propertyId",
       params: { propertyId: property.slug },
@@ -471,75 +370,6 @@ function BookingPage() {
 
           {/* Auth and Guest Details */}
           <div className="space-y-10">
-              {/* Account Sign-in Card */}
-              {!isLoggedIn && authMode !== "verify" && (
-                <div className="bg-white border border-stone-200 rounded-[1.5rem] p-6 sm:p-8 shadow-sm transition-all">
-                  <div className="flex items-start gap-4 mb-6">
-                    <div className="w-12 h-12 rounded-full bg-sky-50 text-sky-500 flex items-center justify-center flex-shrink-0 border border-sky-100/50">
-                      <iconify-icon icon="solar:user-linear" width="24" height="24"></iconify-icon>
-                    </div>
-                    <div className="pt-0.5">
-                      <h2 className="text-xl font-medium tracking-tight text-stone-900">Have an account?</h2>
-                      <p className="text-base text-stone-500 mt-1 leading-relaxed">Sign in to speed up your booking and access your reservations later.</p>
-                    </div>
-                  </div>
-
-                  {(authMode === "none" || authMode === "send") && (
-                    <div className="flex flex-col sm:flex-row gap-4 mt-2">
-                      <input
-                        type="email"
-                        value={authEmail || guestEmail}
-                        onChange={(e) => setAuthEmail(e.target.value)}
-                        placeholder="Your email address"
-                        className="flex-grow bg-white border border-stone-200 rounded-xl px-5 py-3.5 text-base text-stone-900 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all placeholder:text-stone-400 shadow-sm"
-                      />
-                      <button
-                        onClick={handleSendOtp}
-                        disabled={authLoading || (!authEmail && !guestEmail)}
-                        className="bg-stone-500 hover:bg-stone-600 text-white font-medium px-8 py-3.5 rounded-xl text-base transition-colors shadow-sm whitespace-nowrap disabled:opacity-50"
-                      >
-                        {authLoading ? "Sending..." : "Sign in"}
-                      </button>
-                    </div>
-                  )}
-
-                  {authError && (
-                    <p className="text-sm text-red-600 mt-4">{authError}</p>
-                  )}
-
-                  {authMode === "verify" && (
-                    <div className="space-y-4">
-                      <p className="text-base text-stone-600">
-                        Enter the 6-digit code sent to{" "}
-                        <span className="font-medium">{authEmail}</span>
-                      </p>
-                      <input
-                        type="text"
-                        value={otpCode}
-                        onChange={(e) =>
-                          setOtpCode(
-                            e.target.value.replace(/\D/g, "").slice(0, 6),
-                          )
-                        }
-                        placeholder="000000"
-                        maxLength={6}
-                        className="w-full bg-white border border-stone-200 rounded-xl px-5 py-3.5 text-base text-stone-900 text-center tracking-[0.5em] font-mono focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all placeholder:text-stone-400 shadow-sm"
-                      />
-                      {authError && (
-                        <p className="text-sm text-red-600">{authError}</p>
-                      )}
-                      <button
-                        onClick={handleVerifyOtp}
-                        disabled={otpCode.length !== 6 || authLoading}
-                        className="w-full bg-stone-500 hover:bg-stone-600 text-white font-medium py-3.5 rounded-xl text-base transition-colors shadow-sm disabled:opacity-50"
-                      >
-                        {authLoading ? "Verifying..." : "Verify code"}
-                      </button>
-                    </div>
-                  )}
-                </div>
-              )}
-
               {/* Logged-in confirmation */}
               {isLoggedIn && (
                 <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-5 flex items-center gap-3">
@@ -562,113 +392,6 @@ function BookingPage() {
                 </div>
               )}
 
-              {/* Guest Details Section - Only for non-logged-in users */}
-              {!isLoggedIn && (authMode === "none" || (authMode === "send" && showNameField)) && (
-                <div>
-                  <h2 className="text-2xl font-medium tracking-tight text-stone-900 mb-6">Sign up for an account</h2>
-
-                  <div className="space-y-6">
-                    <div>
-                      <label className="block text-base font-medium text-stone-600 mb-2.5">Full name</label>
-                      <input
-                        type="text"
-                        value={guestName}
-                        onChange={(e) => {
-                          setGuestName(e.target.value);
-                          if (authError) setAuthError(""); // Clear error when user starts typing
-                        }}
-                        className="w-full bg-white border border-stone-200 rounded-xl px-5 py-4 text-base text-stone-900 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all shadow-sm placeholder:text-stone-400"
-                        placeholder="Your full name"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-base font-medium text-stone-600 mb-2.5">Email</label>
-                      <input
-                        type="email"
-                        value={guestEmail}
-                        onChange={(e) => setGuestEmail(e.target.value)}
-                        placeholder="you@example.com"
-                        className="w-full bg-white border border-stone-200 rounded-xl px-5 py-4 text-base text-stone-900 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all shadow-sm placeholder:text-stone-400"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-base font-medium text-stone-600 mb-2.5">Phone</label>
-                      <input
-                        type="tel"
-                        value={guestPhone}
-                        onChange={(e) => setGuestPhone(e.target.value)}
-                        placeholder="(555) 123-4567"
-                        className="w-full bg-white border border-stone-200 rounded-xl px-5 py-4 text-base text-stone-900 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all shadow-sm placeholder:text-stone-400"
-                      />
-                    </div>
-                  </div>
-
-                  {error && <p className="text-sm text-red-600 mt-4">{error}</p>}
-
-                  <button
-                    onClick={isLoggedIn ? handleContinueToPayment : handleSignUp}
-                    disabled={
-                      !guestName ||
-                      !guestEmail ||
-                      !guestPhone ||
-                      (isLoggedIn && paymentLoading) ||
-                      signupLoading
-                    }
-                    className="w-full mt-8 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl py-4 text-base font-medium text-center shadow-sm transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    {signupLoading
-                      ? "Sending verification code..."
-                      : paymentLoading
-                      ? "Setting up payment..."
-                      : isLoggedIn ? "Continue to Payment" : "Sign Up"}
-                  </button>
-                </div>
-              )}
-
-              {/* OTP Verification Section - Only when in verify mode */}
-              {!isLoggedIn && authMode === "verify" && (
-                <div className="bg-white border border-stone-200 rounded-[1.5rem] p-6 sm:p-8 shadow-sm">
-                  <div className="flex items-start gap-4 mb-6">
-                    <div className="w-12 h-12 rounded-full bg-sky-50 text-sky-500 flex items-center justify-center flex-shrink-0 border border-sky-100/50">
-                      <iconify-icon icon="solar:shield-check-linear" width="24" height="24"></iconify-icon>
-                    </div>
-                    <div className="pt-0.5">
-                      <h2 className="text-xl font-medium tracking-tight text-stone-900">Verify your email</h2>
-                      <p className="text-base text-stone-500 mt-1 leading-relaxed">
-                        Enter the 6-digit code sent to{" "}
-                        <span className="font-medium">{authEmail}</span>
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="space-y-4">
-                    <input
-                      type="text"
-                      value={otpCode}
-                      onChange={(e) =>
-                        setOtpCode(
-                          e.target.value.replace(/\D/g, "").slice(0, 6),
-                        )
-                      }
-                      placeholder="000000"
-                      maxLength={6}
-                      className="w-full bg-white border border-stone-200 rounded-xl px-5 py-3.5 text-base text-stone-900 text-center tracking-[0.5em] font-mono focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all placeholder:text-stone-400 shadow-sm"
-                    />
-                    {authError && (
-                      <p className="text-sm text-red-600">{authError}</p>
-                    )}
-                    <button
-                      onClick={handleVerifyOtp}
-                      disabled={otpCode.length !== 6 || authLoading}
-                      className="w-full bg-emerald-500 hover:bg-emerald-600 text-white font-medium py-3.5 rounded-xl text-base transition-colors shadow-sm disabled:opacity-50"
-                    >
-                      {authLoading ? "Verifying..." : "Verify & Continue"}
-                    </button>
-                  </div>
-                </div>
-              )}
 
           </div>
 
@@ -727,20 +450,13 @@ function BookingPage() {
             {/* Action Button */}
             {error && <p className="text-sm text-red-600 mb-4">{error}</p>}
 
-            {isLoggedIn ? (
+            {isLoggedIn && (
               <button
                 onClick={handleContinueToPayment}
                 disabled={paymentLoading}
                 className="w-full bg-sky-500 text-white font-medium py-4 rounded-xl shadow-md shadow-sky-500/20 hover:bg-sky-400 hover:shadow-lg hover:-translate-y-0.5 transition-all focus:ring-4 focus:ring-sky-500/20 focus:outline-none text-lg disabled:opacity-50"
               >
                 {paymentLoading ? "Creating booking..." : "Continue to Payment"}
-              </button>
-            ) : (
-              <button
-                disabled
-                className="w-full bg-stone-300 text-stone-500 font-medium py-4 rounded-xl text-lg cursor-not-allowed"
-              >
-                Sign in to continue
               </button>
             )}
 

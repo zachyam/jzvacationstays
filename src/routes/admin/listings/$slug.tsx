@@ -75,6 +75,7 @@ function EditListingPage() {
   const { property, photos, propertyMedia, roomTypes } = Route.useLoaderData();
   const navigate = useNavigate();
   const router = useRouter();
+  const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState("");
@@ -126,6 +127,7 @@ function EditListingPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    setSaved(false);
     setSaving(true);
     setError("");
     try {
@@ -161,6 +163,7 @@ function EditListingPage() {
       });
 
       if (result.success && result.property) {
+        setSaved(true);
         if (result.property.slug !== property.slug) {
           navigate({
             to: "/admin/listings/$slug",
@@ -195,8 +198,8 @@ function EditListingPage() {
   return (
     <>
       {/* Top Navigation */}
-      <div className="border-b border-stone-200 bg-white -mx-8 -mt-8 mb-8 sticky top-0 z-10">
-        <div className="px-8">
+      <div className="border-b border-stone-200 bg-white -mx-4 -mt-4 lg:-mx-8 lg:-mt-8 mb-8 sticky top-0 z-10">
+        <div className="px-3 lg:px-8">
           {/* Breadcrumbs */}
           <div className="h-14 flex items-center justify-between">
             <div className="flex items-center gap-2 text-sm">
@@ -207,7 +210,7 @@ function EditListingPage() {
                 Listings
               </Link>
               <span className="text-stone-300">/</span>
-              <span className="text-stone-900">Edit Listing</span>
+              <span className="hidden sm:inline text-stone-900">Edit Listing</span>
             </div>
 
             {/* Action Buttons */}
@@ -229,20 +232,11 @@ function EditListingPage() {
             </div>
           </div>
 
-          {/* Tabs */}
-          <nav className="flex gap-8 overflow-x-auto no-scrollbar">
-            <button className="pb-3 border-b-2 border-sky-600 text-sky-600 text-sm font-medium pt-3">
-              Listing Details
-            </button>
-            <button className="pb-3 border-b-2 border-transparent text-stone-500 hover:text-stone-900 text-sm font-medium pt-3 transition-colors">
-              Availability
-            </button>
-            <button className="pb-3 border-b-2 border-transparent text-stone-500 hover:text-stone-900 text-sm font-medium pt-3 transition-colors">
-              Bookings
-            </button>
-            <button className="pb-3 border-b-2 border-transparent text-stone-500 hover:text-stone-900 text-sm font-medium pt-3 transition-colors">
-              Analytics
-            </button>
+          <nav aria-label="Listing tools" className="flex gap-5 overflow-x-auto py-3 text-sm whitespace-nowrap">
+            <span aria-current="page">Listing details</span>
+            <Link to="/admin/calendar" className="text-sky-700">Calendar</Link>
+            <Link to="/admin/bookings" className="text-sky-700">Bookings</Link>
+            <span role="status" className="text-green-800">{saved && "Changes saved"}</span>
           </nav>
         </div>
       </div>
@@ -254,7 +248,7 @@ function EditListingPage() {
       )}
 
       {/* Main Content Layout */}
-      <div className="flex flex-col lg:flex-row gap-6 lg:gap-12">
+      <div onChange={() => setSaved(false)} className="flex flex-col lg:flex-row gap-6 lg:gap-12">
         {/* Left Sidebar: Section Navigation */}
         <aside className="lg:w-48 shrink-0">
           <h3 className="text-xs font-medium text-stone-400 mb-4 uppercase tracking-wide">
@@ -328,20 +322,20 @@ function EditListingPage() {
 
               <div className="space-y-2">
                 <label className="block text-sm font-medium text-stone-600">
-                  Tagline
+                  Tagline · Homepage and listing
                 </label>
                 <input
                   type="text"
-                  value={formData.tagline}
+                  aria-label="Homepage tagline" value={formData.tagline}
                   onChange={(e) => setFormData({ ...formData, tagline: e.target.value })}
-                  placeholder="e.g., Oceanfront Paradise"
+                  placeholder="Short homepage headline"
                   className="w-full px-4 py-2.5 bg-white border border-stone-200 rounded-lg text-sm text-stone-900 focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500"
                 />
               </div>
 
               <div className="space-y-2">
                 <label className="block text-sm font-medium text-stone-600">
-                  Description
+                  Description · Listing and search preview
                 </label>
                 <p className="text-xs text-stone-500">Brief overview shown in "About this home"</p>
                 <textarea

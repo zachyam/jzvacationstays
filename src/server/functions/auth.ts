@@ -7,21 +7,16 @@ import { users, sessions, otpCodes } from "../../db/schema";
 import { sendOtpEmail } from "../services/email";
 
 function generateOtp(): string {
-  return Math.floor(100000 + Math.random() * 900000).toString();
+  return crypto.randomInt(100000, 1000000).toString();
 }
 
 function generateToken(): string {
   return crypto.randomBytes(32).toString("hex");
 }
 
-/**
- * Send OTP to email.
- * If the email doesn't exist yet, this is a sign-up — name is required.
- * If the email exists, this is a sign-in — name is ignored.
- */
 export const sendOtp = createServerFn({ method: "POST" })
   .inputValidator(
-    (data: { email: string; isSignup?: boolean }) => {
+    (data: { email: string }) => {
       if (!data.email || !data.email.includes("@")) {
         throw new Error("Valid email is required");
       }
@@ -31,7 +26,7 @@ export const sendOtp = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     // Import db inside the handler to ensure it only runs server-side
     const { db } = await import("../../db");
-    const { email, isSignup } = data;
+    const email = data.email.trim().toLowerCase();
 
     // Check if user exists
     const [existingUser] = await db
@@ -40,53 +35,9 @@ export const sendOtp = createServerFn({ method: "POST" })
       .where(eq(users.email, email.toLowerCase()))
       .limit(1);
 
-    const isNewUser = !existingUser;
+    // Give the same response for unrecognized addresses without sending mail.
+    if (existingUser?.role !== "admin") return { success: true };
 
-    // If this is a signup request, skip the user existence check
-    if (isSignup) {
-      // For signup, always send OTP regardless of user existence
-      // If user exists, they'll be able to sign in during verification
-    } else {
-      // For sign-in, check if user exists
-      if (isNewUser) {
-        return { success: false, isNewUser: true, needsName: true, error: "No account found with this email. Please sign up below." };
-      }
-    }
-
-    // Skip OTP for admin users - directly create session
-    if (existingUser && existingUser.role === "admin") {
-      const token = generateToken();
-      const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000); // 30 days
-
-      await db.insert(sessions).values({
-        userId: existingUser.id,
-        token,
-        expiresAt,
-      });
-
-      // Set session cookie
-      setCookie("session_token", token, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "lax",
-        path: "/",
-        maxAge: 30 * 24 * 60 * 60, // 30 days in seconds
-      });
-
-      return {
-        success: true,
-        skipOtp: true,
-        user: {
-          id: existingUser.id,
-          email: existingUser.email,
-          name: existingUser.name,
-          role: existingUser.role,
-          emailVerified: existingUser.emailVerified
-        },
-      };
-    }
-
-    // Generate and store OTP for regular users
     const code = generateOtp();
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
 
@@ -104,16 +55,15 @@ export const sendOtp = createServerFn({ method: "POST" })
       throw new Error("Failed to send verification email. Please check your email configuration.");
     }
 
-    return { success: true, isNewUser };
+    return { success: true };
   });
 
 /**
  * Verify OTP and create session.
- * For new users, name must be provided.
  */
 export const verifyOtp = createServerFn({ method: "POST" })
   .inputValidator(
-    (data: { email: string; code: string; name?: string }) => {
+    (data: { email: string; code: string }) => {
       if (!data.email || !data.code) {
         throw new Error("Email and code are required");
       }
@@ -123,61 +73,25 @@ export const verifyOtp = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     // Import db inside the handler to ensure it only runs server-side
     const { db } = await import("../../db");
-    const { email, code, name } = data;
-    const normalizedEmail = email.toLowerCase();
+    const { email, code } = data;
+    const normalizedEmail = email.trim().toLowerCase();
 
-    // Find valid OTP
-    const [validOtp] = await db
-      .select()
-      .from(otpCodes)
-      .where(
-        and(
-          eq(otpCodes.email, normalizedEmail),
-          eq(otpCodes.code, code),
-          eq(otpCodes.used, false),
-          gt(otpCodes.expiresAt, new Date()),
-        ),
-      )
-      .limit(1);
-
-    if (!validOtp) {
-      return { success: false, error: "Invalid or expired code" };
-    }
-
-    // Mark OTP as used
-    await db
-      .update(otpCodes)
+    // Claim once, even if two verification requests arrive together.
+    const [claimed] = await db.update(otpCodes)
       .set({ used: true })
-      .where(eq(otpCodes.id, validOtp.id));
+      .where(and(
+        eq(otpCodes.email, normalizedEmail),
+        eq(otpCodes.code, code),
+        eq(otpCodes.used, false),
+        gt(otpCodes.expiresAt, new Date()),
+      )).returning({ id: otpCodes.id });
+    if (!claimed) return { success: false, error: "Invalid or expired code" };
 
-    // Find or create user
-    let [user] = await db
-      .select()
-      .from(users)
-      .where(eq(users.email, normalizedEmail))
-      .limit(1);
-
-    if (!user) {
-      if (!name?.trim()) {
-        return { success: false, error: "Name is required for new accounts" };
-      }
-      [user] = await db
-        .insert(users)
-        .values({
-          email: normalizedEmail,
-          name: name.trim(),
-          role: "guest",
-          emailVerified: true,
-        })
-        .returning();
-    } else {
-      // Update existing user as verified
-      await db
-        .update(users)
-        .set({ emailVerified: true })
-        .where(eq(users.id, user.id));
-      user.emailVerified = true;
-    }
+    const [user] = await db.update(users)
+      .set({ emailVerified: true })
+      .where(and(eq(users.email, normalizedEmail), eq(users.role, "admin")))
+      .returning();
+    if (!user) return { success: false, error: "Invalid or expired code" };
 
     // Create session
     const token = generateToken();
@@ -236,7 +150,7 @@ export const getSession = createServerFn({ method: "GET" }).handler(
       .where(eq(users.id, session.userId))
       .limit(1);
 
-    return { user: user ?? null };
+    return { user: user?.role === "admin" ? user : null };
   },
 );
 

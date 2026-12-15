@@ -44,7 +44,7 @@ export async function requireAuth(): Promise<SessionUser> {
     .where(eq(users.id, session.userId))
     .limit(1);
 
-  if (!user) {
+  if (user?.role !== "admin") {
     throw new Error("User not found");
   }
 

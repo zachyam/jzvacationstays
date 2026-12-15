@@ -27,75 +27,24 @@ async function seed() {
 
   console.log("Created admin user:", adminUser.email);
 
-  // Create the hosted property
-  const [theBlueOasis] = await db
+  // Configure the listing in admin before making it available to guests.
+  const [property] = await db
     .insert(schema.properties)
     .values({
       slug: "the-blue-oasis",
-      name: "The Blue Oasis",
-      tagline: "Oceanfront",
-      description:
-        "A stunning oceanfront villa perfect for family vacations. Wake up to the sound of waves and enjoy breathtaking views from every room. Features a spacious open floor plan, gourmet kitchen, and direct beach access.",
-      maxGuests: 8,
-      bedrooms: 4,
-      bathrooms: 3.5,
-      cleaningFee: 25000, // $250.00
-      amenities: [
-        "Ocean view",
-        "Beach access",
-        "WiFi",
-        "Full kitchen",
-        "Washer/Dryer",
-        "A/C",
-        "Parking",
-        "BBQ grill",
-        "Outdoor shower",
-        "Beach chairs",
-      ],
-      highlight: "Family favorite",
+      name: "Untitled listing",
+      isActive: false,
+      maxGuests: 0,
+      bedrooms: 0,
+      bathrooms: 0,
     })
     .returning();
-
-  console.log("Created property:", theBlueOasis.name);
-
-  // Create sample reviews
-  await db.insert(schema.reviews).values([
-    {
-      propertyId: theBlueOasis.id,
-      guestName: "Sarah M.",
-      rating: 5,
-      comment:
-        "Absolutely magical! The kids loved waking up to the ocean every morning. We'll definitely be back.",
-      source: "airbnb",
-      stayDate: "2025-06-15",
-    },
-    {
-      propertyId: theBlueOasis.id,
-      guestName: "David R.",
-      rating: 5,
-      comment:
-        "Perfect family getaway. The house had everything we needed and the beach was just steps away.",
-      source: "vrbo",
-      stayDate: "2025-07-20",
-    },
-    {
-      propertyId: theBlueOasis.id,
-      guestName: "Jennifer L.",
-      rating: 4,
-      comment:
-        "Beautiful property with stunning views. Kitchen was well-stocked. Would have loved a few more beach towels.",
-      source: "direct",
-      stayDate: "2025-08-10",
-    },
-  ]);
-
-  console.log("Created sample reviews");
 
   // Create a sample turnover checklist
   const [turnoverChecklist] = await db
     .insert(schema.checklists)
     .values({
-      propertyId: theBlueOasis.id,
+      propertyId: property.id,
       title: "Guest Turnover Checklist",
       type: "turnover",
       createdBy: adminUser.id,

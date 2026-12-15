@@ -6,23 +6,19 @@ import { SubmitButton, Button } from "../../components/ui/button";
 
 type VerifySearch = {
   email: string;
-  isNewUser?: boolean;
-  name?: string;
   redirect?: string;
 };
 
 export const Route = createFileRoute("/auth/verify")({
   validateSearch: (search: Record<string, unknown>): VerifySearch => ({
     email: (search.email as string) || "",
-    isNewUser: search.isNewUser === true,
-    name: search.name as string | undefined,
     redirect: search.redirect as string | undefined,
   }),
   component: VerifyPage,
 });
 
 function VerifyPage() {
-  const { email, name, redirect } = Route.useSearch();
+  const { email, redirect } = Route.useSearch();
   const navigate = useNavigate();
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
@@ -34,7 +30,7 @@ function VerifyPage() {
     setLoading(true);
 
     try {
-      const result = await verifyOtp({ data: { email, code, name } });
+      const result = await verifyOtp({ data: { email, code } });
 
       if (!result.success) {
         setError(result.error || "Verification failed");
@@ -42,7 +38,11 @@ function VerifyPage() {
         return;
       }
 
-      navigate({ to: redirect || "/" });
+      if (window.location.hostname.startsWith("admin.") && result.user?.role === "admin") {
+        window.location.assign("/admin/dashboard");
+        return;
+      }
+      window.location.assign(redirect === "/admin/dashboard" ? redirect : "/");
     } catch {
       setError("Verification failed. Please try again.");
       setLoading(false);
