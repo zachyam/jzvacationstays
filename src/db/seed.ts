@@ -1,4 +1,3 @@
-import { blueOasis } from "../lib/blue-oasis";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 
@@ -28,29 +27,24 @@ async function seed() {
 
   console.log("Created admin user:", adminUser.email);
 
-  // Create the hosted property
-  const [theBlueOasis] = await db
+  // Configure the listing in admin before making it available to guests.
+  const [property] = await db
     .insert(schema.properties)
     .values({
       slug: "the-blue-oasis",
-      name: "The Blue Oasis",
-      tagline: blueOasis.tagline,
-      description: blueOasis.description,
-      maxGuests: blueOasis.maxGuests,
-      bedrooms: blueOasis.bedrooms,
-      bathrooms: blueOasis.bathrooms,
-      cleaningFee: 25000, // $250.00
-      amenities: blueOasis.amenities,
+      name: "Untitled listing",
+      isActive: false,
+      maxGuests: 0,
+      bedrooms: 0,
+      bathrooms: 0,
     })
     .returning();
-
-  console.log("Created property:", theBlueOasis.name);
 
   // Create a sample turnover checklist
   const [turnoverChecklist] = await db
     .insert(schema.checklists)
     .values({
-      propertyId: theBlueOasis.id,
+      propertyId: property.id,
       title: "Guest Turnover Checklist",
       type: "turnover",
       createdBy: adminUser.id,

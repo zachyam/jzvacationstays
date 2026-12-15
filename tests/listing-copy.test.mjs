@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { listingCopy, listingMeta } from "../src/lib/blue-oasis.ts";
+import { listingCopy, listingMeta } from "../src/lib/listing-meta.ts";
 
 test("admin edits supply the homepage and sharing preview", () => {
   const listing = { name: "Bay House", tagline: "Poolside evenings", description: "A quiet\n retreat" };
@@ -10,7 +10,8 @@ test("admin edits supply the homepage and sharing preview", () => {
   assert.equal(meta[1].content, "A quiet retreat");
   assert.equal(meta[4].content, meta[1].content);
 });
-test("demo copy and empty fields use a fallback", () => {
-  assert.ok(listingCopy(null).summary);
-  assert.doesNotMatch(listingCopy({name:"Home", tagline:"Oceanfront", description:"A stunning oceanfront villa perfect for family vacations."}).summary, /oceanfront/i);
+test("missing fields never supply another listing's details", () => {
+  assert.equal(listingCopy(null).summary, "JZ Vacation Stays");
+  assert.deepEqual(listingCopy({ name: "Cabin", tagline: " " }), { name: "Cabin", tagline: "", summary: "Cabin" });
+  assert.equal(listingCopy({ name: "Cabin", tagline: "Oceanfront" }).summary, "Oceanfront");
 });

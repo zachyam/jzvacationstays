@@ -1,4 +1,4 @@
-import { blueOasis, listingMeta } from "../../lib/blue-oasis";
+import { listingMeta } from "../../lib/listing-meta";
 import { Icon } from "@iconify/react";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useState, useEffect, useRef } from "react";
@@ -121,7 +121,7 @@ function PropertyDetailPage() {
         <div className="mx-auto max-w-screen-xl px-6 py-6 md:px-10 md:py-8"><Header /></div>
         <div className="mx-auto grid max-w-screen-xl gap-10 px-6 pb-16 pt-8 md:px-10 lg:grid-cols-12 lg:gap-12">
           <section className="lg:col-span-7">
-            <h1 className="text-3xl font-medium tracking-tight text-stone-900 md:text-4xl">The Blue Oasis</h1>
+            <h1 className="text-3xl font-medium tracking-tight text-stone-900 md:text-4xl">JZ Vacation Stays</h1>
             <div role="status" className="mt-8 rounded-2xl border border-stone-200 bg-white p-6">
               <h2 className="text-xl font-medium text-stone-900">Plan your stay</h2>
               <p className="mt-3 font-light leading-relaxed text-stone-600">
@@ -154,10 +154,7 @@ function PropertyDetailPage() {
     );
   }
 
-  // Keep edited listing copy, replacing only the old demo listing or missing fields.
-  const demo = property.description?.startsWith("A stunning oceanfront villa perfect for family vacations.");
-  const facts = demo ? blueOasis : property;
-  const amenities = demo ? blueOasis.amenities : property.amenities || [];
+  const amenities = property.amenities ?? [];
   const previewImages = allImages.slice(0, 5);
   const additionalImages = previewImages.slice(1);
   const selectedImage = photoIndex === null ? null : allImages[photoIndex];
@@ -179,10 +176,9 @@ function PropertyDetailPage() {
         )}
         <h1 className="text-3xl font-medium tracking-tight text-stone-900 md:text-4xl">{property.name}</h1>
         <div className="mb-7 mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm font-light text-stone-600 md:text-base">
-          <span className="flex items-center gap-2"><Icon icon="solar:map-point-linear" width={18} />Palm Harbor, Florida</span>
-          <span>{facts.maxGuests} guests</span>
-          <span>{facts.bedrooms} bedrooms</span>
-          <span>{Number(facts.bathrooms)} baths</span>
+          <span>{property.maxGuests} guests</span>
+          <span>{property.bedrooms} bedrooms</span>
+          <span>{Number(property.bathrooms)} baths</span>
         </div>
 
         <nav aria-label="Explore the home" className="mb-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm font-medium text-sky-900">
@@ -228,8 +224,8 @@ function PropertyDetailPage() {
 
       <section className="mx-auto grid w-full max-w-screen-xl grid-cols-1 gap-10 px-6 pb-24 pt-10 md:px-10 md:pt-12 lg:grid-cols-12 lg:gap-12">
         <div id="about" className="min-w-0 scroll-mt-6 lg:col-span-7">
-          <p className="mb-6 text-xl font-medium text-stone-900">{facts.tagline === "Oceanfront" ? blueOasis.tagline : facts.tagline || blueOasis.tagline}</p>
-          <PropertyDescription description={facts.description?.trim() || blueOasis.description} />
+          {property.tagline?.trim() && <p className="mb-6 text-xl font-medium text-stone-900">{property.tagline}</p>}
+          {property.description?.trim() && <PropertyDescription description={property.description} />}
           {property.moreDetails && (
             <div className="mb-10 border-t border-stone-200 pt-10">
               <h2 className="mb-6 text-2xl font-medium tracking-tight text-stone-900 md:text-3xl">More about the home</h2>

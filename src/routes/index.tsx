@@ -1,4 +1,4 @@
-import { listingCopy, listingMeta } from "../lib/blue-oasis";
+import { listingCopy, listingMeta } from "../lib/listing-meta";
 import { Icon } from "@iconify/react";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 
@@ -43,16 +43,12 @@ function HomePage() {
       <Header variant="transparent" />
 
       <section className="mx-auto flex min-h-dvh w-full max-w-screen-2xl flex-col justify-center px-6 pb-8 pt-32 md:px-10 lg:px-12">
-        <p className="mb-5 flex items-center gap-2 text-xs font-medium uppercase tracking-[0.24em] text-white/80 [@media(max-height:540px)]:hidden">
-          <span className="h-1.5 w-1.5 rounded-full bg-sky-300" />
-          Palm Harbor, Florida
-        </p>
         <h1 className="text-[clamp(3.5rem,12vmin,8rem)] font-medium leading-[0.95] tracking-tight [@media(max-height:540px)]:text-5xl">
           {name}
         </h1>
-        <p className="mt-6 max-w-sm text-lg font-light leading-relaxed text-white/90 sm:text-xl [@media(max-height:540px)]:mt-4 [@media(max-height:540px)]:text-base">
+        {tagline && <p className="mt-6 max-w-sm text-lg font-light leading-relaxed text-white/90 sm:text-xl [@media(max-height:540px)]:mt-4 [@media(max-height:540px)]:text-base">
           {tagline}
-        </p>
+        </p>}
 
         <div className="mt-8 flex flex-wrap items-center gap-3 [@media(max-height:540px)]:mt-5">
           <Link
