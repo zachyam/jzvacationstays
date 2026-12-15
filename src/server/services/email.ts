@@ -15,7 +15,7 @@ function getResend() {
 const FROM_EMAIL = "JZ Vacation Stays <noreply@jzvacationstays.com>";
 
 export async function sendOtpEmail(email: string, code: string) {
-  await getResend().emails.send({
+  const { error } = await getResend().emails.send({
     from: FROM_EMAIL,
     to: email,
     subject: `Your login code: ${code}`,
@@ -30,6 +30,7 @@ export async function sendOtpEmail(email: string, code: string) {
       </div>
     `,
   });
+  if (error) throw new Error("Verification email delivery failed");
 }
 
 export async function sendRawEmail(to: string, subject: string, html: string) {

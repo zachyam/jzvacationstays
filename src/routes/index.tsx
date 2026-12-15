@@ -1,4 +1,4 @@
-import { listingMeta } from "../lib/blue-oasis";
+import { listingCopy, listingMeta } from "../lib/blue-oasis";
 import { Icon } from "@iconify/react";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 
@@ -20,12 +20,13 @@ export const Route = createFileRoute("/")({
       return { property: null };
     }
   },
-  head: ({ loaderData }) => ({ meta: listingMeta(loaderData?.property?.thumbnailUrl) }),
+  head: ({ loaderData }) => ({ meta: listingMeta(loaderData?.property, loaderData?.property?.thumbnailUrl) }),
   component: HomePage,
 });
 
 function HomePage() {
   const { property } = Route.useLoaderData();
+  const { name, tagline } = listingCopy(property);
   const imageUrl = property?.thumbnailUrl;
 
   return (
@@ -47,11 +48,10 @@ function HomePage() {
           Palm Harbor, Florida
         </p>
         <h1 className="text-[clamp(3.5rem,12vmin,8rem)] font-medium leading-[0.95] tracking-tight [@media(max-height:540px)]:text-5xl">
-          The Blue <br className="[@media(max-height:540px)]:hidden" />
-          <span className="font-light italic text-sky-200">Oasis.</span>
+          {name}
         </h1>
         <p className="mt-6 max-w-sm text-lg font-light leading-relaxed text-white/90 sm:text-xl [@media(max-height:540px)]:mt-4 [@media(max-height:540px)]:text-base">
-          Five bedrooms for up to 10 guests. Swim in the heated pool, relax in the spa or meet up for foosball in the game room.
+          {tagline}
         </p>
 
         <div className="mt-8 flex flex-wrap items-center gap-3 [@media(max-height:540px)]:mt-5">

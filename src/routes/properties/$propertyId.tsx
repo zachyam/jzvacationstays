@@ -71,7 +71,7 @@ export const Route = createFileRoute("/properties/$propertyId")({
   },
   head: ({ loaderData }) => ({
     meta: loaderData?.property
-      ? listingMeta(loaderData.isSample ? null : loaderData.propertyMedia.find(m => m.category === "hero" && m.type === "image")?.url || loaderData.photos.find(p => p.isCover)?.url)
+      ? listingMeta(loaderData.isSample ? null : loaderData.property, loaderData.isSample ? null : loaderData.propertyMedia.find(m => m.category === "hero" && m.type === "image")?.url || loaderData.photos.find(p => p.isCover)?.url)
       : [{ name: "robots", content: "noindex" }],
   }),
   component: PropertyDetailPage,

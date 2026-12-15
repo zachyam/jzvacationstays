@@ -7,7 +7,7 @@ import { users, sessions, otpCodes } from "../../db/schema";
 import { sendOtpEmail } from "../services/email";
 
 function generateOtp(): string {
-  return Math.floor(100000 + Math.random() * 900000).toString();
+  return crypto.randomInt(100000, 1000000).toString();
 }
 
 function generateToken(): string {
@@ -53,40 +53,6 @@ export const sendOtp = createServerFn({ method: "POST" })
       }
     }
 
-    // Skip OTP for admin users - directly create session
-    if (existingUser && existingUser.role === "admin") {
-      const token = generateToken();
-      const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000); // 30 days
-
-      await db.insert(sessions).values({
-        userId: existingUser.id,
-        token,
-        expiresAt,
-      });
-
-      // Set session cookie
-      setCookie("session_token", token, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "lax",
-        path: "/",
-        maxAge: 30 * 24 * 60 * 60, // 30 days in seconds
-      });
-
-      return {
-        success: true,
-        skipOtp: true,
-        user: {
-          id: existingUser.id,
-          email: existingUser.email,
-          name: existingUser.name,
-          role: existingUser.role,
-          emailVerified: existingUser.emailVerified
-        },
-      };
-    }
-
-    // Generate and store OTP for regular users
     const code = generateOtp();
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
 
@@ -126,29 +92,16 @@ export const verifyOtp = createServerFn({ method: "POST" })
     const { email, code, name } = data;
     const normalizedEmail = email.toLowerCase();
 
-    // Find valid OTP
-    const [validOtp] = await db
-      .select()
-      .from(otpCodes)
-      .where(
-        and(
-          eq(otpCodes.email, normalizedEmail),
-          eq(otpCodes.code, code),
-          eq(otpCodes.used, false),
-          gt(otpCodes.expiresAt, new Date()),
-        ),
-      )
-      .limit(1);
-
-    if (!validOtp) {
-      return { success: false, error: "Invalid or expired code" };
-    }
-
-    // Mark OTP as used
-    await db
-      .update(otpCodes)
+    // Claim once, even if two verification requests arrive together.
+    const [claimed] = await db.update(otpCodes)
       .set({ used: true })
-      .where(eq(otpCodes.id, validOtp.id));
+      .where(and(
+        eq(otpCodes.email, normalizedEmail),
+        eq(otpCodes.code, code),
+        eq(otpCodes.used, false),
+        gt(otpCodes.expiresAt, new Date()),
+      )).returning({ id: otpCodes.id });
+    if (!claimed) return { success: false, error: "Invalid or expired code" };
 
     // Find or create user
     let [user] = await db

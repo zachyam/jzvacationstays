@@ -150,16 +150,8 @@ function BookingPage() {
         return;
       }
       if (result.success) {
-        // Admin users skip OTP
-        if (result.skipOtp && result.user) {
-          setAuthenticatedUserId(result.user.id);
-          setAuthMode("none");
-          if (!guestName && result.user.name) setGuestName(result.user.name);
-          if (!guestEmail) setGuestEmail(result.user.email);
-        } else {
-          setAuthEmail(emailToUse);
-          setAuthMode("verify");
-        }
+        setAuthEmail(emailToUse);
+        setAuthMode("verify");
       }
     } catch (err: any) {
       setAuthError(err.message || "Failed to send code");

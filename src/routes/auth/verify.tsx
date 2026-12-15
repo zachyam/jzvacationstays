@@ -42,6 +42,10 @@ function VerifyPage() {
         return;
       }
 
+      if (window.location.hostname.startsWith("admin.") && result.user?.role === "admin") {
+        window.location.assign("/admin/dashboard");
+        return;
+      }
       navigate({ to: redirect || "/" });
     } catch {
       setError("Verification failed. Please try again.");

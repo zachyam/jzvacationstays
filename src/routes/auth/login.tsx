@@ -11,7 +11,7 @@ export const Route = createFileRoute("/auth/login")({
 function LoginPage() {
   const navigate = useNavigate();
   const search = useSearch({ from: "/auth/login" });
-  const redirectTo = (search as any)?.redirect || "/";
+  const redirectTo = (search as any)?.redirect === "/admin/dashboard" ? "/admin/dashboard" : "/";
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
   const [showName, setShowName] = useState(false);
@@ -25,7 +25,7 @@ function LoginPage() {
 
     try {
       const result = await sendOtp({
-        data: { email, name: showName ? name : undefined },
+        data: { email, isSignup: showName },
       });
 
       if (result.needsName) {
@@ -40,26 +40,9 @@ function LoginPage() {
         return;
       }
 
-      // Admin users skip OTP and go directly to admin subdomain dashboard
-      if (result.skipOtp) {
-        // Get the current hostname to build admin URL
-        const currentHost = window.location.hostname;
-        const domain = currentHost.includes("localhost")
-          ? "localhost:3001"
-          : currentHost.split(".").slice(-2).join(".");
-
-        // Redirect directly to admin subdomain dashboard
-        const adminUrl = currentHost.includes("localhost")
-          ? "http://localhost:3001/admin/dashboard"
-          : `https://admin.${domain}/admin/dashboard`;
-
-        window.location.href = adminUrl;
-        return;
-      }
-
       navigate({
         to: "/auth/verify",
-        search: { email, isNewUser: result.isNewUser, name: showName ? name : undefined },
+        search: { redirect: redirectTo, email, isNewUser: result.isNewUser, name: showName ? name : undefined },
       });
     } catch (err) {
       console.error("Login error:", err);
@@ -137,6 +120,7 @@ function LoginPage() {
               Continue
             </SubmitButton>
           </form>
+          <a className="block mt-6 text-center text-sm underline" href="https://admin.jzvacationstays.com/admin/dashboard">Owner dashboard</a>
         </div>
       </div>
     </main>
