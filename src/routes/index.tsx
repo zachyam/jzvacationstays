@@ -1,5 +1,4 @@
 import { listingCopy, listingMeta } from "../lib/listing-meta";
-import { HostContact } from "../components/layout/host-contact";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 
 import { Header } from "../components/layout/header";
@@ -59,7 +58,6 @@ function HomePage() {
             Explore the home
           </Link>
         </div>
-        <HostContact />
       </section>
     </main>
   );

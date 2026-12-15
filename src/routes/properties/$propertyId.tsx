@@ -189,7 +189,6 @@ function PropertyDetailPage() {
           <span>{Number(property.bathrooms)} baths</span>
         </div>
 
-        <HostContact />
         <nav aria-label="Explore the home" className="mb-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm font-medium text-sky-900">
           <a className="rounded-full bg-sky-900 px-5 py-3 text-white hover:bg-sky-800" href="#book-your-stay">Check availability</a>
           <a className="py-3 hover:underline" href="#about">About</a>
@@ -243,6 +242,7 @@ function PropertyDetailPage() {
               </div>
             </div>
           )}
+          <HostContact />
           <div id="amenities" className="border-t border-stone-200 pt-10">
             <PropertyAmenities amenities={amenities} />
           </div>
