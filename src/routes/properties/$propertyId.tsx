@@ -1,3 +1,4 @@
+import { blueOasis, listingMeta } from "../../lib/blue-oasis";
 import { Icon } from "@iconify/react";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useState, useEffect, useRef } from "react";
@@ -68,6 +69,11 @@ export const Route = createFileRoute("/properties/$propertyId")({
       };
     }
   },
+  head: ({ loaderData }) => ({
+    meta: loaderData?.property
+      ? listingMeta(loaderData.isSample ? null : loaderData.propertyMedia.find(m => m.category === "hero" && m.type === "image")?.url || loaderData.photos.find(p => p.isCover)?.url)
+      : [{ name: "robots", content: "noindex" }],
+  }),
   component: PropertyDetailPage,
 });
 
@@ -148,6 +154,10 @@ function PropertyDetailPage() {
     );
   }
 
+  // Keep edited listing copy, replacing only the old demo listing or missing fields.
+  const demo = property.description?.startsWith("A stunning oceanfront villa perfect for family vacations.");
+  const facts = demo ? blueOasis : property;
+  const amenities = demo ? blueOasis.amenities : property.amenities || [];
   const previewImages = allImages.slice(0, 5);
   const additionalImages = previewImages.slice(1);
   const selectedImage = photoIndex === null ? null : allImages[photoIndex];
@@ -169,12 +179,19 @@ function PropertyDetailPage() {
         )}
         <h1 className="text-3xl font-medium tracking-tight text-stone-900 md:text-4xl">{property.name}</h1>
         <div className="mb-7 mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm font-light text-stone-600 md:text-base">
-          {property.address && <span className="flex items-center gap-2"><Icon icon="solar:map-point-linear" width={18} />{property.address}</span>}
-          <span>{property.maxGuests} guests</span>
-          <span>{property.bedrooms} bedrooms</span>
-          <span>{Number(property.bathrooms)} baths</span>
+          <span className="flex items-center gap-2"><Icon icon="solar:map-point-linear" width={18} />Palm Harbor, Florida</span>
+          <span>{facts.maxGuests} guests</span>
+          <span>{facts.bedrooms} bedrooms</span>
+          <span>{Number(facts.bathrooms)} baths</span>
         </div>
 
+        <nav aria-label="Explore the home" className="mb-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm font-medium text-sky-900">
+          <a className="rounded-full bg-sky-900 px-5 py-3 text-white hover:bg-sky-800" href="#book-your-stay">Check availability</a>
+          <a className="py-3 hover:underline" href="#about">About</a>
+          {amenities.length > 0 && <a className="py-3 hover:underline" href="#amenities">Amenities</a>}
+          {roomTypes.length > 0 && <a className="py-3 hover:underline" href="#rooms-heading">Rooms</a>}
+          {reviews.length > 0 && <a className="py-3 hover:underline" href="#reviews">Reviews</a>}
+        </nav>
         {previewImages.length > 0 && (
           <div className="relative">
             <div className={cn(
@@ -210,9 +227,9 @@ function PropertyDetailPage() {
       </section>
 
       <section className="mx-auto grid w-full max-w-screen-xl grid-cols-1 gap-10 px-6 pb-24 pt-10 md:px-10 md:pt-12 lg:grid-cols-12 lg:gap-12">
-        <div className="min-w-0 lg:col-span-7">
-          {property.tagline && <p className="mb-6 text-xl font-medium text-stone-900">{property.tagline}</p>}
-          <PropertyDescription description={property.description || ""} />
+        <div id="about" className="min-w-0 scroll-mt-6 lg:col-span-7">
+          <p className="mb-6 text-xl font-medium text-stone-900">{facts.tagline === "Oceanfront" ? blueOasis.tagline : facts.tagline || blueOasis.tagline}</p>
+          <PropertyDescription description={facts.description?.trim() || blueOasis.description} />
           {property.moreDetails && (
             <div className="mb-10 border-t border-stone-200 pt-10">
               <h2 className="mb-6 text-2xl font-medium tracking-tight text-stone-900 md:text-3xl">More about the home</h2>
@@ -221,8 +238,8 @@ function PropertyDetailPage() {
               </div>
             </div>
           )}
-          <div className="border-t border-stone-200 pt-10">
-            <PropertyAmenities amenities={property.amenities || []} />
+          <div id="amenities" className="border-t border-stone-200 pt-10">
+            <PropertyAmenities amenities={amenities} />
           </div>
 
           {roomTypes.length > 0 && (
@@ -247,7 +264,7 @@ function PropertyDetailPage() {
             </section>
           )}
 
-          <div className="mt-10 border-t border-stone-200 pt-10"><PropertyReviews reviews={reviews} /></div>
+          {reviews.length > 0 && <div id="reviews" className="mt-10 border-t border-stone-200 pt-10"><PropertyReviews reviews={reviews} /></div>}
         </div>
 
         <aside id="book-your-stay" aria-labelledby="booking-heading" className="min-w-0 scroll-mt-8 lg:col-span-5">

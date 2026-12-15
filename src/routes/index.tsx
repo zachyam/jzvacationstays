@@ -1,3 +1,4 @@
+import { listingMeta } from "../lib/blue-oasis";
 import { Icon } from "@iconify/react";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 
@@ -19,41 +20,49 @@ export const Route = createFileRoute("/")({
       return { property: null };
     }
   },
+  head: ({ loaderData }) => ({ meta: listingMeta(loaderData?.property?.thumbnailUrl) }),
   component: HomePage,
 });
 
 function HomePage() {
   const { property } = Route.useLoaderData();
-  const imageUrl = property?.thumbnailUrl ||
-    "https://images.unsplash.com/photo-1499793983690-e29da59ef1c2?ixlib=rb-4.0.3&auto=format&fit=crop&w=2400&q=85";
+  const imageUrl = property?.thumbnailUrl;
 
   return (
-    <main className="relative isolate h-dvh w-full overflow-hidden bg-stone-900 text-white">
-      <img
+    <main className="relative isolate min-h-dvh w-full bg-gradient-to-br from-sky-950 to-teal-700 text-white">
+      {imageUrl && <img
         src={imageUrl}
         alt=""
         fetchPriority="high"
         className="absolute inset-0 -z-20 h-full w-full object-cover"
-      />
+      />}
       <div className="absolute inset-0 -z-10 bg-gradient-to-r from-stone-950/80 via-stone-950/45 to-stone-950/10" />
       <div className="absolute inset-0 -z-10 bg-gradient-to-b from-stone-950/35 via-transparent to-stone-950/25" />
 
       <Header variant="transparent" />
 
-      <section className="mx-auto flex h-full w-full max-w-screen-2xl flex-col justify-center px-6 pb-8 pt-24 md:px-10 lg:px-12">
+      <section className="mx-auto flex min-h-dvh w-full max-w-screen-2xl flex-col justify-center px-6 pb-8 pt-32 md:px-10 lg:px-12">
         <p className="mb-5 flex items-center gap-2 text-xs font-medium uppercase tracking-[0.24em] text-white/80 [@media(max-height:540px)]:hidden">
           <span className="h-1.5 w-1.5 rounded-full bg-sky-300" />
-          Your Florida escape
+          Palm Harbor, Florida
         </p>
         <h1 className="text-[clamp(3.5rem,12vmin,8rem)] font-medium leading-[0.95] tracking-tight [@media(max-height:540px)]:text-5xl">
           The Blue <br className="[@media(max-height:540px)]:hidden" />
           <span className="font-light italic text-sky-200">Oasis.</span>
         </h1>
         <p className="mt-6 max-w-sm text-lg font-light leading-relaxed text-white/90 sm:text-xl [@media(max-height:540px)]:mt-4 [@media(max-height:540px)]:text-base">
-          Escape to a resort-style retreat featuring a private heated pool, hot tub, tiki bar and five spacious bedrooms. All yours, exclusively.
+          Five bedrooms for up to 10 guests. Swim in the heated pool, relax in the spa or meet up for foosball in the game room.
         </p>
 
         <div className="mt-8 flex flex-wrap items-center gap-3 [@media(max-height:540px)]:mt-5">
+          <Link
+            to="/properties/$propertyId"
+            params={{ propertyId: PROPERTY_SLUGS.THE_BLUE_OASIS }}
+            hash="book-your-stay"
+            className="inline-flex rounded-full bg-sky-200 px-6 py-4 font-medium text-sky-950 hover:bg-sky-100"
+          >
+            Check availability
+          </Link>
           <Link
             to="/properties/$propertyId"
             params={{ propertyId: PROPERTY_SLUGS.THE_BLUE_OASIS }}
