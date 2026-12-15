@@ -7,8 +7,8 @@ import { formatCurrency, formatDate } from "../lib/utils";
 
 export const Route = createFileRoute("/account")({
   beforeLoad: ({ context }) => {
-    if (!context.user) {
-      throw redirect({ to: "/auth/login" });
+    if (context.user?.role !== "admin") {
+      throw redirect({ to: "/" });
     }
   },
   loader: async () => {

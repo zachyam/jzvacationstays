@@ -13,8 +13,6 @@ function LoginPage() {
   const search = useSearch({ from: "/auth/login" });
   const redirectTo = (search as any)?.redirect === "/admin/dashboard" ? "/admin/dashboard" : "/";
   const [email, setEmail] = useState("");
-  const [name, setName] = useState("");
-  const [showName, setShowName] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -25,14 +23,8 @@ function LoginPage() {
 
     try {
       const result = await sendOtp({
-        data: { email, isSignup: showName },
+        data: { email },
       });
-
-      if (result.needsName) {
-        setShowName(true);
-        setLoading(false);
-        return;
-      }
 
       if (!result.success) {
         setError("Something went wrong. Please try again.");
@@ -42,7 +34,7 @@ function LoginPage() {
 
       navigate({
         to: "/auth/verify",
-        search: { redirect: redirectTo, email, isNewUser: result.isNewUser, name: showName ? name : undefined },
+        search: { redirect: redirectTo, email },
       });
     } catch (err) {
       console.error("Login error:", err);
@@ -56,12 +48,10 @@ function LoginPage() {
       <div className="w-full max-w-md">
         <div className="bg-white/90 backdrop-blur-xl border border-white/80 rounded-3xl p-8 shadow-2xl shadow-stone-800/10">
           <h1 className="text-3xl font-medium tracking-tight text-stone-900 mb-2">
-            {showName ? "Create your account" : "Welcome back"}
+            Admin sign in
           </h1>
           <p className="text-stone-500 font-light mb-8">
-            {showName
-              ? "Enter your name to get started."
-              : "Enter your email and we'll send you a login code."}
+            Enter your admin email to receive a login code.
           </p>
 
           <form onSubmit={handleSubmit} className="space-y-4">
@@ -79,31 +69,9 @@ function LoginPage() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
-                disabled={showName}
                 className="w-full px-4 py-3 rounded-xl border border-stone-200 bg-stone-50 text-stone-900 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500 transition-all disabled:opacity-60"
               />
             </div>
-
-            {showName && (
-              <div>
-                <label
-                  htmlFor="name"
-                  className="block text-sm font-medium text-stone-700 mb-1.5"
-                >
-                  Full name
-                </label>
-                <input
-                  id="name"
-                  type="text"
-                  required
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Jane Smith"
-                  autoFocus
-                  className="w-full px-4 py-3 rounded-xl border border-stone-200 bg-stone-50 text-stone-900 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500 transition-all"
-                />
-              </div>
-            )}
 
             {error && (
               <p className="text-sm text-red-600">{error}</p>
@@ -114,13 +82,11 @@ function LoginPage() {
               loading={loading}
               loadingText="Sending code..."
               className="w-full"
-              variant="primary"
               size="lg"
             >
               Continue
             </SubmitButton>
           </form>
-          <a className="block mt-6 text-center text-sm underline" href="https://admin.jzvacationstays.com/admin/dashboard">Owner dashboard</a>
         </div>
       </div>
     </main>
