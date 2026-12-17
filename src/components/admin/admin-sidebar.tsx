@@ -69,9 +69,7 @@ export function AdminSidebar({ isOpen, onClose }: AdminSidebarProps) {
           className="flex items-center gap-2 mb-8"
           onClick={onClose}
         >
-          <div className="w-8 h-8 bg-white/10 text-white rounded-xl flex items-center justify-center shadow-sm">
-            <iconify-icon icon="solar:buildings-linear" class="w-4 h-4" />
-          </div>
+          <img src="/coast.svg" alt="" width={32} height={32} className="rounded-lg" />
           <span className="text-lg font-medium tracking-tight text-stone-300 hover:text-white transition-colors">
             JZ Vacation Stays
           </span>
