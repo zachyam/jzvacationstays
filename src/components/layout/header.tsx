@@ -29,14 +29,14 @@ export function Header({ variant = "default" }: HeaderProps) {
     >
       <Link
         to="/"
-        className="shrink-0 rounded-lg shadow-sm transition-opacity hover:opacity-90"
+        className="shrink-0 transition-opacity hover:opacity-90"
       >
         <img
-          src="/coast-full.svg"
+          src={isTransparent ? "/coast-hero.svg" : "/coast-full.svg"}
           alt="JZ Vacation Stays"
           width={308}
           height={100}
-          className={cn("h-auto rounded-lg", user?.role === "admin" ? "w-28 sm:w-48" : "w-44 sm:w-52")}
+          className={cn("h-auto", isTransparent && "drop-shadow-md", user?.role === "admin" ? "w-28 sm:w-48" : "w-44 sm:w-52")}
         />
       </Link>
 
