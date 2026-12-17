@@ -29,12 +29,15 @@ export function Header({ variant = "default" }: HeaderProps) {
     >
       <Link
         to="/"
-        className={cn(
-          "text-xl sm:text-2xl lg:text-3xl font-medium tracking-tighter uppercase drop-shadow-md hover:opacity-80 transition-opacity duration-300",
-          isTransparent ? "text-white" : "text-stone-900 font-semibold",
-        )}
+        className="shrink-0 rounded-lg shadow-sm transition-opacity hover:opacity-90"
       >
-        JZ Vacation Stays
+        <img
+          src="/coast-full.svg"
+          alt="JZ Vacation Stays"
+          width={308}
+          height={100}
+          className={cn("h-auto rounded-lg", user?.role === "admin" ? "w-28 sm:w-48" : "w-44 sm:w-52")}
+        />
       </Link>
 
       {user?.role === "admin" && (
